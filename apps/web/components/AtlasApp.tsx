@@ -346,7 +346,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
         onClearFilters={clearFilters}
       />
 
-      <main className="atlas-stage absolute inset-0 h-full lg:relative lg:inset-auto lg:order-2 lg:h-full lg:min-h-0 lg:flex-1 lg:p-4 lg:ps-0">
+      <main className="atlas-stage absolute inset-0 h-full lg:relative lg:inset-auto lg:order-2 lg:h-full lg:min-h-0 lg:flex-1 lg:p-4 lg:ps-0 lg:ml-4">
         <MapView
           places={places}
           selectedId={selectedId}

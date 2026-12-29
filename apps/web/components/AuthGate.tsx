@@ -153,7 +153,7 @@ export function AuthGate() {
             <h1 className="mt-5 font-display text-[48px] font-semibold leading-[1.04] tracking-[-0.035em] xl:text-[56px]">
               {t("auth.heroTitle")}
             </h1>
-            <p className="mt-5 max-w-[430px] text-[14px] leading-[1.85] text-cream/65">{t("auth.heroBody")}</p>
+            {/* <p className="mt-5 max-w-[430px] text-[14px] leading-[1.85] text-cream/65">{t("auth.heroBody")}</p> */}
           </div>
 
           <div className="relative mt-10 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
@@ -171,7 +171,7 @@ export function AuthGate() {
             </div>
           </div>
 
-          <div className="relative mt-auto overflow-hidden rounded-[26px] border border-white/10 bg-[#21483B] p-5">
+          <div className="relative mt-5 overflow-hidden rounded-[26px] border border-white/10 bg-[#21483B] p-5">
             <div className="absolute inset-0 opacity-35 [background-image:linear-gradient(rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:28px_28px]" />
             <svg aria-hidden="true" viewBox="0 0 540 170" className="absolute inset-0 h-full w-full text-[#D9B36B]/45">
               <path d="M32 120C112 95 122 39 205 49s87 67 156 39 89-58 147-45" fill="none" stroke="currentColor" strokeDasharray="5 8" strokeWidth="2" />
