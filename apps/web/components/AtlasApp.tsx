@@ -1,0 +1,473 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  calculateStats,
+  type Place,
+  type PlaceCategory,
+  type PlaceInput,
+  type PlaceStatus,
+} from "@atlas/shared";
+import { Check, CircleAlert, Info, LoaderCircle, MapPin, Plus, X } from "lucide-react";
+import { createPlace, deletePlace, fetchPlaces, updatePlace } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { cx, roundCoordinate } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/client";
+import type { MapFocus } from "./MapView";
+import { BrandMark } from "./BrandMark";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { PlaceDetail } from "./PlaceDetail";
+import { PlaceModal, type PlaceModalState } from "./PlaceModal";
+import { Sidebar } from "./Sidebar";
+
+function MapLoading() {
+  const { t } = useI18n();
+  return (
+    <div className="flex h-full w-full items-center justify-center rounded-[26px] bg-[#e6dfd2] ring-1 ring-ink/10">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <LoaderCircle className="h-6 w-6 animate-spin text-forest" strokeWidth={2.2} />
+        <p className="font-display text-[17px] font-semibold text-ink/75">{t("app.mapLoading")}</p>
+      </div>
+    </div>
+  );
+}
+
+const MapView = dynamic(() => import("./MapView"), {
+  ssr: false,
+  loading: () => <MapLoading />,
+});
+
+const PLACE_ZOOM: Record<PlaceCategory, number> = {
+  beach: 7,
+  mountain: 6,
+  city: 7.5,
+  culture: 7.5,
+  nature: 6,
+  food: 7.5,
+};
+
+type ToastTone = "success" | "error" | "info";
+
+interface ToastState {
+  id: number;
+  message: string;
+  tone: ToastTone;
+}
+
+interface FilterState {
+  search: string;
+  category: PlaceCategory | "all";
+  status: PlaceStatus | "all";
+}
+
+interface AtlasAppProps {
+  initialPlaces: Place[] | null;
+}
+
+function matchesFilters(place: Place, filters: FilterState): boolean {
+  if (filters.category !== "all" && place.category !== filters.category) return false;
+  if (filters.status !== "all" && place.status !== filters.status) return false;
+  const query = filters.search.trim().toLowerCase();
+  if (!query) return true;
+  return `${place.name} ${place.country} ${place.notes}`.toLowerCase().includes(query);
+}
+
+export function AtlasApp({ initialPlaces }: AtlasAppProps) {
+  const { t, count, formatNumber } = useI18n();
+  const [places, setPlaces] = useState<Place[]>(initialPlaces ?? []);
+  const [loading, setLoading] = useState(initialPlaces === null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<PlaceCategory | "all">("all");
+  const [status, setStatus] = useState<PlaceStatus | "all">("all");
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focus, setFocus] = useState<MapFocus | null>(null);
+  const [pinMode, setPinMode] = useState(false);
+  const [modal, setModal] = useState<PlaceModalState | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const focusNonce = useRef(0);
+
+  const stats = useMemo(() => calculateStats(places), [places]);
+
+  const filteredPlaces = useMemo(
+    () => places.filter((place) => matchesFilters(place, { search, category, status })),
+    [places, search, category, status],
+  );
+
+  const selectedPlace = useMemo(
+    () => (selectedId ? places.find((place) => place.id === selectedId) ?? null : null),
+    [places, selectedId],
+  );
+
+  const hasFilters = search.trim().length > 0 || category !== "all" || status !== "all";
+
+  const notify = useCallback((message: string, tone: ToastTone = "success") => {
+    setToast({ id: Date.now() + Math.random(), message, tone });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => {
+      setToast((current) => (current?.id === toast.id ? null : current));
+    }, 3800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const loadPlaces = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchPlaces();
+      setPlaces(data);
+    } catch (loadError) {
+      setError(errorMessage(loadError, t));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
+
+  /* Only needed when the server-side fetch failed (e.g. API was still booting). */
+  useEffect(() => {
+    if (initialPlaces !== null) return;
+    let cancelled = false;
+
+    fetchPlaces()
+      .then((data) => {
+        if (cancelled) return;
+        setPlaces(data);
+        setError(null);
+        setLoading(false);
+      })
+      .catch((loadError: unknown) => {
+        if (cancelled) return;
+        setError(errorMessage(loadError, t));
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialPlaces, t]);
+
+  /* Escape leaves pin-drop mode. */
+  useEffect(() => {
+    if (!pinMode) return;
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setPinMode(false);
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [pinMode]);
+
+  function flyToPlace(place: Place) {
+    focusNonce.current += 1;
+    setFocus({
+      lat: place.lat,
+      lng: place.lng,
+      zoom: PLACE_ZOOM[place.category],
+      nonce: focusNonce.current,
+    });
+  }
+
+  function applyFilters(next: Partial<FilterState>) {
+    const merged: FilterState = {
+      search: next.search ?? search,
+      category: next.category ?? category,
+      status: next.status ?? status,
+    };
+    setSearch(merged.search);
+    setCategory(merged.category);
+    setStatus(merged.status);
+
+    if (selectedId) {
+      const place = places.find((item) => item.id === selectedId);
+      if (place && !matchesFilters(place, merged)) setSelectedId(null);
+    }
+  }
+
+  function clearFilters() {
+    applyFilters({ search: "", category: "all", status: "all" });
+  }
+
+  function selectFromList(place: Place) {
+    setPinMode(false);
+    setSelectedId(place.id);
+    flyToPlace(place);
+  }
+
+  function selectFromMap(id: string) {
+    setPinMode(false);
+    setSelectedId(id);
+  }
+
+  function togglePinMode() {
+    if (pinMode) {
+      setPinMode(false);
+      return;
+    }
+    setSelectedId(null);
+    setModal(null);
+    setPinMode(true);
+  }
+
+  const handleMapClick = useCallback((lat: number, lng: number) => {
+    setPinMode(false);
+    setSelectedId(null);
+    setModal({
+      key: `create-pin-${Date.now()}`,
+      mode: "create",
+      initialCoords: { lat: roundCoordinate(lat), lng: roundCoordinate(lng) },
+    });
+  }, []);
+
+  function openCreateModal() {
+    setPinMode(false);
+    setModal({ key: `create-${Date.now()}`, mode: "create" });
+  }
+
+  function openEditModal() {
+    if (!selectedPlace) return;
+    setPinMode(false);
+    setModal({ key: `edit-${selectedPlace.id}-${Date.now()}`, mode: "edit", place: selectedPlace });
+  }
+
+  async function handleModalSubmit(input: PlaceInput, editingId?: string) {
+    if (editingId) {
+      const updated = await updatePlace(editingId, input);
+      setPlaces((previous) => previous.map((place) => (place.id === updated.id ? updated : place)));
+      setModal(null);
+      setSelectedId(updated.id);
+      flyToPlace(updated);
+      notify(t("toast.updated", { name: updated.name }));
+      return;
+    }
+
+    const created = await createPlace(input);
+    setPlaces((previous) => [created, ...previous]);
+    applyFilters({ search: "", category: "all", status: "all" });
+    setModal(null);
+    setSelectedId(created.id);
+    flyToPlace(created);
+    notify(t("toast.added", { name: created.name }));
+  }
+
+  async function handleStatusChange(nextStatus: PlaceStatus) {
+    if (!selectedPlace) return;
+    try {
+      const updated = await updatePlace(selectedPlace.id, { status: nextStatus });
+      setPlaces((previous) => previous.map((place) => (place.id === updated.id ? updated : place)));
+      notify(
+        nextStatus === "visited"
+          ? t("toast.markedVisited", { name: updated.name })
+          : t("toast.moved", { name: updated.name, status: t(`status.${nextStatus}.label`) }),
+      );
+    } catch (updateError) {
+      notify(errorMessage(updateError, t), "error");
+    }
+  }
+
+  async function handleRatingChange(rating: number | null) {
+    if (!selectedPlace) return;
+    try {
+      const updated = await updatePlace(selectedPlace.id, { rating });
+      setPlaces((previous) => previous.map((place) => (place.id === updated.id ? updated : place)));
+      notify(
+        rating
+          ? t("toast.rated", { name: updated.name, rating: formatNumber(rating) })
+          : t("toast.ratingCleared", { name: updated.name }),
+      );
+    } catch (updateError) {
+      notify(errorMessage(updateError, t), "error");
+    }
+  }
+
+  async function handleDelete() {
+    if (!selectedPlace) return;
+    const place = selectedPlace;
+    try {
+      await deletePlace(place.id);
+      setPlaces((previous) => previous.filter((item) => item.id !== place.id));
+      setSelectedId(null);
+      notify(t("toast.removed", { name: place.name }));
+    } catch (deleteError) {
+      notify(errorMessage(deleteError, t), "error");
+      throw deleteError;
+    }
+  }
+
+  const overlayButtonBase =
+    "inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40";
+
+  const summary = pinMode
+    ? t("topbar.pickSpot")
+    : hasFilters
+      ? t("topbar.showing", {
+          filtered: formatNumber(filteredPlaces.length),
+          total: formatNumber(places.length),
+        })
+      : t("topbar.summary", {
+          places: count(places.length, "common.placeCount.one", "common.placeCount.other"),
+          countries: count(stats.countries, "common.countryCount.one", "common.countryCount.other"),
+        });
+
+  return (
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-paper lg:flex-row">
+      <Sidebar
+        places={places}
+        filteredPlaces={filteredPlaces}
+        selectedId={selectedId}
+        loading={loading}
+        error={error}
+        search={search}
+        category={category}
+        status={status}
+        hasFilters={hasFilters}
+        onSearchChange={(value) => applyFilters({ search: value })}
+        onCategoryChange={(value) => applyFilters({ category: value })}
+        onStatusChange={(value) => applyFilters({ status: value })}
+        onSelect={selectFromList}
+        onRetry={() => void loadPlaces()}
+        onClearFilters={clearFilters}
+      />
+
+      <main className="atlas-stage relative order-1 h-[44dvh] min-h-[270px] shrink-0 lg:order-2 lg:h-full lg:min-h-0 lg:flex-1 lg:p-4 lg:ps-0">
+        <MapView
+          places={places}
+          selectedId={selectedId}
+          focus={focus}
+          pinMode={pinMode}
+          onSelect={selectFromMap}
+          onMapClick={handleMapClick}
+          onNotify={notify}
+        />
+
+        {/* Floating top bar */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex items-start justify-between gap-2 p-3 lg:p-7">
+          <div className="pointer-events-auto flex items-center lg:hidden">
+            <div className="flex items-center gap-2 rounded-full border border-white/60 bg-cream/90 py-1.5 ps-1.5 pe-3.5 shadow-[0_10px_28px_-14px_rgba(28,42,36,0.5)] backdrop-blur-md">
+              <BrandMark className="h-7 w-7 rounded-[9px]" />
+              <span className="font-display text-[17px] font-semibold leading-none tracking-[-0.02em] text-ink">
+                Atlas<span className="text-coral">.</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="pointer-events-auto hidden items-center gap-2 rounded-full border border-white/60 bg-cream/85 px-3.5 py-2 shadow-[0_10px_28px_-16px_rgba(28,42,36,0.45)] backdrop-blur-md lg:flex">
+            <span className={cx("h-1.5 w-1.5 rounded-full", pinMode ? "animate-pulse bg-coral" : "bg-forest")} />
+            <p className="text-[11.5px] font-bold tracking-[0.01em] text-ink/80">{summary}</p>
+          </div>
+
+          <div className="pointer-events-auto flex items-center gap-2">
+            <LanguageSwitcher />
+
+            <button
+              type="button"
+              onClick={togglePinMode}
+              aria-pressed={pinMode}
+              title={pinMode ? t("topbar.cancelPinTitle") : t("topbar.dropPinTitle")}
+              className={cx(
+                overlayButtonBase,
+                "border shadow-[0_10px_28px_-16px_rgba(28,42,36,0.45)] backdrop-blur-md",
+                pinMode
+                  ? "border-transparent bg-ink text-cream"
+                  : "border-white/60 bg-cream/90 text-ink hover:bg-white",
+              )}
+            >
+              {pinMode ? <X className="h-4 w-4" strokeWidth={2.4} /> : <MapPin className="h-4 w-4" strokeWidth={2.3} />}
+              <span className="hidden sm:inline">{pinMode ? t("topbar.cancelPin") : t("topbar.dropPin")}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className={cx(
+                overlayButtonBase,
+                "bg-coral px-4 text-white shadow-[0_12px_26px_-12px_rgba(226,99,74,0.95)] hover:-translate-y-px hover:bg-[#cf513a]",
+              )}
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.6} />
+              {t("topbar.addPlace")}
+            </button>
+          </div>
+        </div>
+
+        {/* Pin mode instructions */}
+        {pinMode ? (
+          <div className="atlas-pin-banner pointer-events-none absolute left-1/2 top-[64px] z-[1000] w-[calc(100%-24px)] max-w-[430px] -translate-x-1/2 lg:top-[88px]">
+            <div className="flex items-center justify-center gap-2 rounded-full border border-white/20 bg-ink px-4 py-2.5 text-center text-[12px] font-bold text-cream shadow-[0_16px_36px_-16px_rgba(28,42,36,0.8)]">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#F2B39F]" strokeWidth={2.4} />
+              {t("topbar.pinBanner")}
+              <span className="hidden rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-cream/80 sm:inline">
+                {t("topbar.escToCancel")}
+              </span>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Empty atlas hint on the map */}
+        {!loading && !error && places.length === 0 ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-10 z-[900] flex justify-center px-4">
+            <div className="rounded-2xl border border-white/60 bg-cream/90 px-4 py-3 text-center shadow-lg backdrop-blur-md">
+              <p className="font-display text-[17px] font-semibold text-ink">{t("topbar.emptyMapTitle")}</p>
+              <p className="mt-0.5 text-[11.5px] text-muted">{t("topbar.emptyMapBody")}</p>
+            </div>
+          </div>
+        ) : null}
+
+        {selectedPlace ? (
+          <PlaceDetail
+            key={selectedPlace.id}
+            place={selectedPlace}
+            onClose={() => setSelectedId(null)}
+            onEdit={openEditModal}
+            onStatusChange={handleStatusChange}
+            onRatingChange={handleRatingChange}
+            onDelete={handleDelete}
+          />
+        ) : null}
+      </main>
+
+      {modal ? (
+        <PlaceModal key={modal.key} state={modal} onClose={() => setModal(null)} onSubmit={handleModalSubmit} />
+      ) : null}
+
+      {toast ? (
+        <div
+          key={toast.id}
+          role={toast.tone === "error" ? "alert" : "status"}
+          aria-live="polite"
+          className="atlas-toast fixed bottom-6 left-1/2 z-[3000] flex max-w-[calc(100vw-28px)] -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/10 bg-ink py-2.5 ps-3 pe-2 text-[12.5px] font-semibold text-cream shadow-[0_24px_50px_-18px_rgba(15,30,24,0.8)] lg:bottom-8"
+        >
+          <span
+            className={cx(
+              "flex h-5 w-5 shrink-0 items-center justify-center rounded-full",
+              toast.tone === "success" && "bg-[#3C8A6A]/35 text-[#A6E3C9]",
+              toast.tone === "error" && "bg-coral/25 text-[#FFB7A8]",
+              toast.tone === "info" && "bg-white/10 text-cream",
+            )}
+          >
+            {toast.tone === "success" ? (
+              <Check className="h-3 w-3" strokeWidth={3} />
+            ) : toast.tone === "error" ? (
+              <CircleAlert className="h-3 w-3" strokeWidth={2.6} />
+            ) : (
+              <Info className="h-3 w-3" strokeWidth={2.6} />
+            )}
+          </span>
+          <span className="min-w-0 flex-1 leading-snug">{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label={t("topbar.dismissToast")}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-cream/60 transition-colors hover:bg-white/10 hover:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cream/40"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

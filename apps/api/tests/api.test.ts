@@ -1,0 +1,335 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { GeocodeResult, Place, PlaceInput, PlaceListResponse, PlaceStats } from "@atlas/shared";
+import { afterEach, describe, expect, it } from "vitest";
+import { createApp } from "../src/app.js";
+import { PlaceStore } from "../src/store.js";
+
+const fixedNow = () => new Date("2026-06-01T12:00:00.000Z");
+
+const sampleInput: PlaceInput = {
+  name: "  Mount Fuji  ",
+  country: "Japan",
+  category: "mountain",
+  status: "planned",
+  notes: "  Sunrise from the summit.  ",
+  lat: 35.3606,
+  lng: 138.7274,
+  rating: 5,
+};
+
+function makeApp(
+  options: { seed?: boolean; geocode?: (query: string, language: string) => Promise<GeocodeResult[]> } = {},
+) {
+  const store = new PlaceStore({ filePath: null, seed: options.seed ?? true, now: fixedNow });
+  return { app: createApp(store, { enableLogger: false, geocode: options.geocode }), store };
+}
+
+function jsonRequest(method: string, body: unknown) {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+const temporaryDirectories: string[] = [];
+
+afterEach(() => {
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+describe("service routes", () => {
+  it("describes the API and reports health", async () => {
+    const { app } = makeApp();
+
+    const root = await app.request("/");
+    expect(root.status).toBe(200);
+    expect(await root.json()).toMatchObject({ name: "Atlas API" });
+
+    const health = await app.request("/health");
+    expect(health.status).toBe(200);
+    expect(await health.json()).toMatchObject({ status: "ok", places: 14 });
+  });
+
+  it("returns a JSON 404 for unknown routes", async () => {
+    const { app } = makeApp();
+    const response = await app.request("/api/nowhere");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      error: { code: "NOT_FOUND", message: "That route doesn't exist on this map." },
+    });
+  });
+});
+
+describe("GET /api/places", () => {
+  it("lists seeded places with metadata", async () => {
+    const { app } = makeApp();
+    const response = await app.request("/api/places");
+    expect(response.status).toBe(200);
+
+    const body = (await response.json()) as PlaceListResponse;
+    expect(body.data).toHaveLength(14);
+    expect(body.meta).toEqual({ total: 14, filtered: 14 });
+    expect(body.data.every((place) => place.status !== "visited" || place.rating !== null)).toBe(true);
+    expect(body.data.every((place) => place.status === "visited" || place.rating === null)).toBe(true);
+  });
+
+  it("filters by status, category, country and free-text query", async () => {
+    const { app } = makeApp();
+
+    const visited = await app.request("/api/places?status=visited");
+    const visitedBody = (await visited.json()) as PlaceListResponse;
+    expect(visitedBody.data).toHaveLength(6);
+    expect(visitedBody.meta).toEqual({ total: 14, filtered: 6 });
+
+    const food = await app.request("/api/places?category=food");
+    const foodBody = (await food.json()) as PlaceListResponse;
+    expect(foodBody.data.map((place) => place.name).sort()).toEqual(["Hanoi", "Mexico City"]);
+
+    const japan = await app.request("/api/places?country=Japan");
+    const japanBody = (await japan.json()) as PlaceListResponse;
+    expect(japanBody.data.map((place) => place.name)).toEqual(["Kyoto"]);
+
+    const search = await app.request("/api/places?q=lemon");
+    const searchBody = (await search.json()) as PlaceListResponse;
+    expect(searchBody.data.map((place) => place.name)).toEqual(["Amalfi Coast"]);
+
+    const combined = await app.request("/api/places?status=dreaming&category=nature");
+    const combinedBody = (await combined.json()) as PlaceListResponse;
+    expect(combinedBody.data.map((place) => place.name)).toEqual(["Patagonia"]);
+  });
+
+  it("rejects invalid filter values", async () => {
+    const { app } = makeApp();
+    const response = await app.request("/api/places?status=maybe");
+    expect(response.status).toBe(422);
+    const body = (await response.json()) as { error: { code: string; details: Record<string, string[]> } };
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(body.error.details.status).toBeDefined();
+  });
+});
+
+describe("POST /api/places", () => {
+  it("creates a place, trims fields, and clears ratings for unvisited places", async () => {
+    const { app } = makeApp({ seed: false });
+
+    const response = await app.request("/api/places", jsonRequest("POST", sampleInput));
+    expect(response.status).toBe(201);
+    expect(response.headers.get("location")).toMatch(/^\/api\/places\//);
+
+    const { data } = (await response.json()) as { data: Place };
+    expect(data).toMatchObject({
+      name: "Mount Fuji",
+      country: "Japan",
+      category: "mountain",
+      status: "planned",
+      notes: "Sunrise from the summit.",
+      lat: 35.3606,
+      lng: 138.7274,
+      rating: null,
+      createdAt: "2026-06-01T12:00:00.000Z",
+      updatedAt: "2026-06-01T12:00:00.000Z",
+    });
+    expect(data.id).toMatch(/^[0-9a-f-]{36}$/);
+
+    const fetched = await app.request(`/api/places/${data.id}`);
+    expect(fetched.status).toBe(200);
+    expect(((await fetched.json()) as { data: Place }).data).toEqual(data);
+
+    const stats = (await (await app.request("/api/stats")).json()) as { data: PlaceStats };
+    expect(stats.data).toMatchObject({ total: 1, planned: 1, countries: 1, averageRating: null });
+  });
+
+  it("keeps a rating when the place is created as visited", async () => {
+    const { app } = makeApp({ seed: false });
+    const response = await app.request(
+      "/api/places",
+      jsonRequest("POST", { ...sampleInput, status: "visited", rating: 4 }),
+    );
+    expect(response.status).toBe(201);
+    expect(((await response.json()) as { data: Place }).data.rating).toBe(4);
+  });
+
+  it("returns field-level validation errors", async () => {
+    const { app } = makeApp({ seed: false });
+    const response = await app.request(
+      "/api/places",
+      jsonRequest("POST", { ...sampleInput, name: "   ", lat: 120, lng: "east", rating: 9, surprise: true }),
+    );
+
+    expect(response.status).toBe(422);
+    const body = (await response.json()) as {
+      error: { code: string; message: string; details: Record<string, string[]> };
+    };
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(body.error.details).toMatchObject({
+      name: expect.any(Array),
+      lat: expect.any(Array),
+      lng: expect.any(Array),
+      rating: expect.any(Array),
+    });
+  });
+
+  it("rejects malformed JSON", async () => {
+    const { app } = makeApp({ seed: false });
+    const response = await app.request("/api/places", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{not json",
+    });
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe("INVALID_JSON");
+  });
+});
+
+describe("PATCH & DELETE /api/places/:id", () => {
+  it("updates a place and clears the rating when it is no longer visited", async () => {
+    const { app, store } = makeApp({ seed: false });
+    const created = store.create({ ...sampleInput, status: "visited", rating: 5 });
+
+    const response = await app.request(
+      `/api/places/${created.id}`,
+      jsonRequest("PATCH", { status: "planned", notes: "Changed my mind about the season." }),
+    );
+    expect(response.status).toBe(200);
+
+    const { data } = (await response.json()) as { data: Place };
+    expect(data.status).toBe("planned");
+    expect(data.rating).toBeNull();
+    expect(data.notes).toBe("Changed my mind about the season.");
+    expect(data.createdAt).toBe(created.createdAt);
+    expect(data.updatedAt).toBe(fixedNow().toISOString());
+  });
+
+  it("supports rating a visited place", async () => {
+    const { app, store } = makeApp({ seed: false });
+    const created = store.create({ ...sampleInput, status: "visited", rating: null });
+    const response = await app.request(`/api/places/${created.id}`, jsonRequest("PATCH", { rating: 4 }));
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { data: Place }).data.rating).toBe(4);
+  });
+
+  it("rejects empty or invalid updates and missing ids", async () => {
+    const { app, store } = makeApp({ seed: false });
+    const created = store.create(sampleInput);
+
+    const empty = await app.request(`/api/places/${created.id}`, jsonRequest("PATCH", {}));
+    expect(empty.status).toBe(422);
+
+    const invalid = await app.request(`/api/places/${created.id}`, jsonRequest("PATCH", { category: "space" }));
+    expect(invalid.status).toBe(422);
+
+    const missing = await app.request("/api/places/00000000-0000-4000-8000-000000000000", jsonRequest("PATCH", { name: "X" }));
+    expect(missing.status).toBe(404);
+    expect(((await missing.json()) as { error: { code: string } }).error.code).toBe("PLACE_NOT_FOUND");
+  });
+
+  it("deletes a place and returns 404 afterwards", async () => {
+    const { app, store } = makeApp({ seed: false });
+    const created = store.create(sampleInput);
+
+    const deleted = await app.request(`/api/places/${created.id}`, { method: "DELETE" });
+    expect(deleted.status).toBe(204);
+    expect(store.count()).toBe(0);
+
+    const again = await app.request(`/api/places/${created.id}`, { method: "DELETE" });
+    expect(again.status).toBe(404);
+  });
+});
+
+describe("GET /api/geocode", () => {
+  it("proxies geocoding results", async () => {
+    const calls: string[] = [];
+    const { app } = makeApp({
+      geocode: async (query) => {
+        calls.push(query);
+        return [{ name: "Kyoto", displayName: "Kyoto, Japan", country: "Japan", lat: 35.0116, lng: 135.7681 }];
+      },
+    });
+
+    const response = await app.request("/api/geocode?q=Kyoto");
+    expect(response.status).toBe(200);
+    expect(calls).toEqual(["Kyoto"]);
+    expect(await response.json()).toEqual({
+      data: [{ name: "Kyoto", displayName: "Kyoto, Japan", country: "Japan", lat: 35.0116, lng: 135.7681 }],
+    });
+  });
+
+  it("forwards the requested language to the geocoder", async () => {
+    const calls: Array<[string, string]> = [];
+    const { app } = makeApp({
+      geocode: async (query, language) => {
+        calls.push([query, language]);
+        return [];
+      },
+    });
+
+    const persian = await app.request("/api/geocode?q=Kyoto&lang=fa");
+    expect(persian.status).toBe(200);
+
+    const unsupported = await app.request("/api/geocode?q=Kyoto&lang=de");
+    expect(unsupported.status).toBe(200);
+
+    expect(calls).toEqual([
+      ["Kyoto", "fa"],
+      ["Kyoto", "en"],
+    ]);
+  });
+
+  it("validates the query and handles upstream errors", async () => {
+    const { app } = makeApp({
+      geocode: async () => {
+        throw new Error("upstream down");
+      },
+    });
+
+    const tooShort = await app.request("/api/geocode?q=a");
+    expect(tooShort.status).toBe(422);
+
+    const failure = await app.request("/api/geocode?q=Kyoto");
+    expect(failure.status).toBe(502);
+    expect(((await failure.json()) as { error: { code: string } }).error.code).toBe("GEOCODING_UNAVAILABLE");
+  });
+});
+
+describe("GET /api/stats", () => {
+  it("summarises the seeded collection", async () => {
+    const { app } = makeApp();
+    const response = await app.request("/api/stats");
+    expect(response.status).toBe(200);
+
+    const { data } = (await response.json()) as { data: PlaceStats };
+    expect(data).toMatchObject({
+      total: 14,
+      visited: 6,
+      planned: 4,
+      dreaming: 4,
+      countries: 14,
+      averageRating: 4.5,
+    });
+    expect(data.byCategory).toEqual({ beach: 2, mountain: 2, city: 3, culture: 2, nature: 3, food: 2 });
+  });
+});
+
+describe("PlaceStore persistence", () => {
+  it("writes to disk and reloads existing data", () => {
+    const directory = mkdtempSync(join(tmpdir(), "atlas-api-"));
+    temporaryDirectories.push(directory);
+    const filePath = join(directory, "nested", "places.json");
+
+    const first = new PlaceStore({ filePath, seed: false, now: fixedNow });
+    const created = first.create(sampleInput);
+
+    const onDisk = JSON.parse(readFileSync(filePath, "utf8")) as Place[];
+    expect(onDisk).toHaveLength(1);
+    expect(onDisk[0]?.id).toBe(created.id);
+
+    const second = new PlaceStore({ filePath, seed: true, now: fixedNow });
+    expect(second.count()).toBe(1);
+    expect(second.get(created.id)).toEqual(created);
+  });
+});

@@ -1,0 +1,78 @@
+import type { Metadata, Viewport } from "next";
+import { notFound } from "next/navigation";
+import "@fontsource-variable/fraunces/full.css";
+import "@fontsource-variable/fraunces/wght-italic.css";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/vazirmatn";
+import "leaflet/dist/leaflet.css";
+import "../globals.css";
+import { I18nProvider } from "@/lib/i18n/client";
+import { isLocale, LOCALE_META, LOCALES } from "@/lib/i18n/config";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+
+interface LocaleLayoutProps {
+  children: React.ReactNode;
+  params: Promise<{ locale: string }>;
+}
+
+export function generateStaticParams() {
+  return LOCALES.map((locale) => ({ locale }));
+}
+
+export async function generateMetadata({ params }: Pick<LocaleLayoutProps, "params">): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+
+  const dictionary = getDictionary(locale);
+  const title = dictionary["meta.title"];
+  const description = dictionary["meta.description"];
+
+  return {
+    title: {
+      default: title,
+      template: "%s · Atlas",
+    },
+    description,
+    applicationName: "Atlas",
+    keywords: dictionary["meta.keywords"]
+      .split(",")
+      .map((keyword) => keyword.trim())
+      .filter(Boolean),
+    alternates: {
+      canonical: `/${locale}`,
+      languages: { en: "/en", fa: "/fa" },
+    },
+    openGraph: {
+      title,
+      description,
+      siteName: "Atlas",
+      locale: LOCALE_META[locale].intlLocale.replace("-", "_"),
+      type: "website",
+    },
+  };
+}
+
+export const viewport: Viewport = {
+  themeColor: "#f3eee4",
+  colorScheme: "light",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default async function LocaleLayout({ children, params }: LocaleLayoutProps) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+
+  const dictionary = getDictionary(locale);
+
+  return (
+    <html lang={locale} dir={LOCALE_META[locale].dir}>
+      <body>
+        <I18nProvider locale={locale} dictionary={dictionary}>
+          {children}
+        </I18nProvider>
+      </body>
+    </html>
+  );
+}

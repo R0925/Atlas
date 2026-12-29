@@ -1,0 +1,38 @@
+# dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# builds & caches
+.next/
+dist/
+out/
+.turbo/
+.cache/
+*.tsbuildinfo
+next-env.d.ts
+.eslintcache
+
+# runtime data — the API creates its local journal here (places.json + temp files)
+apps/api/data/
+
+# env files (keep the example)
+.env
+.env.*
+!.env.example
+
+# tests & reports
+coverage/
+playwright-report/
+test-results/
+*.log
+
+# editors & OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# local deployment metadata
+.vercel/

@@ -1,0 +1,313 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  CATEGORY_META,
+  STATUS_KEYS,
+  type Place,
+  type PlaceStatus,
+} from "@atlas/shared";
+import { ArrowUpRight, CalendarDays, MapPin, Pencil, Star, Trash2, X } from "lucide-react";
+import { CategoryIcon } from "./CategoryIcon";
+import { cx } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/client";
+import { STATUS_STYLES } from "@/lib/ui";
+
+interface PlaceDetailProps {
+  place: Place;
+  onClose: () => void;
+  onEdit: () => void;
+  onStatusChange: (status: PlaceStatus) => Promise<void>;
+  onRatingChange: (rating: number | null) => Promise<void>;
+  onDelete: () => Promise<void>;
+}
+
+type Pending = "status" | "rating" | "delete" | null;
+
+export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingChange, onDelete }: PlaceDetailProps) {
+  const { t, formatCoordinates, formatDate, formatNumber, formatRating } = useI18n();
+  const meta = CATEGORY_META[place.category];
+  const [pending, setPending] = useState<Pending>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (confirmingDelete) {
+        setConfirmingDelete(false);
+        return;
+      }
+      onClose();
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [confirmingDelete, onClose]);
+
+  async function changeStatus(next: PlaceStatus) {
+    if (next === place.status || pending) return;
+    setPending("status");
+    try {
+      await onStatusChange(next);
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function changeRating(next: number | null) {
+    if (pending) return;
+    setPending("rating");
+    try {
+      await onRatingChange(next);
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function removePlace() {
+    if (pending) return;
+    setPending("delete");
+    try {
+      await onDelete();
+    } catch {
+      setPending(null);
+      setConfirmingDelete(false);
+    }
+  }
+
+  const busy = pending !== null;
+
+  return (
+    <aside
+      aria-label={t("detail.aria", { name: place.name })}
+      className="atlas-detail fixed inset-x-0 bottom-0 z-[1200] flex max-h-[88dvh] flex-col overflow-hidden rounded-t-[28px] border border-line bg-cream shadow-[0_-24px_70px_-25px_rgba(28,42,36,0.55)] lg:absolute lg:inset-x-auto lg:bottom-4 lg:end-4 lg:top-[76px] lg:max-h-none lg:w-[356px] lg:rounded-[26px] lg:shadow-[0_28px_70px_-30px_rgba(28,42,36,0.55)]"
+    >
+      <div className="absolute left-1/2 top-2.5 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-ink/15 lg:hidden" aria-hidden="true" />
+
+      <div
+        className="relative shrink-0 overflow-hidden px-5 pb-5 pt-7 lg:pt-5"
+        style={{ background: `linear-gradient(140deg, ${meta.softColor} 0%, #FCFAF5 82%)` }}
+      >
+        <CategoryIcon
+          category={place.category}
+          className="pointer-events-none absolute -end-5 -top-3 h-32 w-32 rotate-12 text-ink opacity-[0.055]"
+          strokeWidth={1.3}
+        />
+
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-white/80 shadow-[0_8px_18px_-14px_rgba(28,42,36,0.6)] ring-1 ring-ink/5"
+              style={{ color: meta.color }}
+            >
+              <CategoryIcon category={place.category} className="h-5 w-5" strokeWidth={2.1} />
+            </span>
+            <div>
+              <p className="text-[9.5px] font-extrabold uppercase tracking-[0.16em] text-muted/80">
+                {t(`category.${place.category}.label`)}
+              </p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[12px] font-bold text-ink/75">
+                <MapPin className="h-3 w-3" strokeWidth={2.4} aria-hidden="true" />
+                {place.country || t("common.somewhere")}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("detail.close")}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/75 text-muted ring-1 ring-ink/5 transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+          >
+            <X className="h-4 w-4" strokeWidth={2.4} />
+          </button>
+        </div>
+
+        <h2 className="relative mt-4 font-display text-[31px] font-semibold leading-[1.04] tracking-[-0.025em] text-ink">
+          {place.name}
+        </h2>
+      </div>
+
+      <div className="atlas-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
+        {/* Status */}
+        <div>
+          <div className="flex items-center justify-between">
+            <span className="atlas-label">{t("detail.status")}</span>
+            {pending === "status" ? <span className="text-[10.5px] font-semibold text-muted">{t("detail.saving")}</span> : null}
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-1.5" role="group" aria-label={t("detail.changeStatus")}>
+            {STATUS_KEYS.map((key) => {
+              const active = place.status === key;
+              const style = STATUS_STYLES[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void changeStatus(key)}
+                  aria-pressed={active}
+                  className={cx(
+                    "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60",
+                    active
+                      ? cx("border-transparent shadow-[0_8px_16px_-12px_rgba(28,42,36,0.7)]", style.pill)
+                      : "border-line/80 bg-white/50 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
+                  )}
+                >
+                  <span className={cx("h-1.5 w-1.5 rounded-full", style.dot)} aria-hidden="true" />
+                  {t(`status.${key}.label`)}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted/80">{t(`status.${place.status}.description`)}</p>
+        </div>
+
+        {/* Rating */}
+        {place.status === "visited" ? (
+          <div className="mt-4 rounded-2xl border border-line/80 bg-paper/55 px-3.5 py-3">
+            <div className="flex items-center justify-between">
+              <span className="atlas-label">{t("detail.yourRating")}</span>
+              {place.rating ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void changeRating(null)}
+                  className="text-[10.5px] font-bold text-muted underline decoration-line-strong underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
+                >
+                  {t("detail.clearRating")}
+                </button>
+              ) : (
+                <span className="text-[10.5px] font-semibold text-muted/75">{t("detail.tapToRate")}</span>
+              )}
+            </div>
+            <div className="mt-1.5 flex items-center gap-1" role="group" aria-label={t("detail.rateGroup")}>
+              {[1, 2, 3, 4, 5].map((star) => {
+                const filled = place.rating !== null && star <= place.rating;
+                return (
+                  <button
+                    key={star}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void changeRating(star === place.rating ? null : star)}
+                    aria-label={t(star === 1 ? "detail.starAria.one" : "detail.starAria.other", {
+                      star: formatNumber(star),
+                    })}
+                    aria-pressed={place.rating === star}
+                    className="rounded-md p-0.5 transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    <Star
+                      className={cx(
+                        "h-[22px] w-[22px] transition-colors",
+                        filled ? "fill-[#E3A53F] text-[#E3A53F]" : "fill-transparent text-line-strong hover:text-[#D9B36B]",
+                      )}
+                      strokeWidth={1.9}
+                    />
+                  </button>
+                );
+              })}
+              {place.rating ? (
+                <span className="ms-1.5 font-display text-[17px] font-semibold text-ink">{formatRating(place.rating)}</span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Notes */}
+        <div className="mt-4">
+          <div className="flex items-center justify-between">
+            <span className="atlas-label">{t("detail.fieldNotes")}</span>
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-bold text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+            >
+              <Pencil className="h-2.5 w-2.5" strokeWidth={2.5} />
+              {t("detail.edit")}
+            </button>
+          </div>
+          {place.notes ? (
+            <p className="mt-2 whitespace-pre-line text-[13px] leading-[1.72] text-ink/85">{place.notes}</p>
+          ) : (
+            <p className="mt-2 text-[13px] italic leading-relaxed text-muted/70">{t("detail.noNotes")}</p>
+          )}
+        </div>
+
+        {/* Coordinates */}
+        <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-line/80 bg-white/60 px-3.5 py-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="atlas-label">{t("detail.coordinates")}</p>
+            <p className="mt-1 font-mono text-[11.5px] font-medium leading-snug tracking-tight text-ink/80">
+              {formatCoordinates(place.lat, place.lng, 4)}
+            </p>
+          </div>
+          <a
+            href={`https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lng}#map=10/${place.lat}/${place.lng}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-cream px-2.5 py-1.5 text-[10.5px] font-bold text-forest transition-colors hover:border-forest/40 hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+          >
+            {t("detail.openMap")}
+            <ArrowUpRight className="h-3 w-3" strokeWidth={2.5} />
+          </a>
+        </div>
+
+        <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] font-medium text-muted/70">
+          <CalendarDays className="h-3 w-3 shrink-0" strokeWidth={2.2} />
+          <span>{t("detail.added", { date: formatDate(place.createdAt) })}</span>
+          {place.updatedAt !== place.createdAt ? (
+            <span>
+              <span aria-hidden="true">·</span> {t("detail.updated", { date: formatDate(place.updatedAt) })}
+            </span>
+          ) : null}
+        </p>
+      </div>
+
+      {/* Footer actions */}
+      <div className="shrink-0 border-t border-line/80 bg-cream/95 px-5 py-3.5 backdrop-blur">
+        {confirmingDelete ? (
+          <div className="rounded-2xl border border-coral/25 bg-coral/[0.07] p-3">
+            <p className="text-[12.5px] font-bold text-ink">{t("detail.confirmTitle", { name: place.name })}</p>
+            <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{t("detail.confirmBody")}</p>
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(false)}
+                disabled={busy}
+                className="flex-1 rounded-xl border border-line-strong bg-white px-3 py-2 text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-60"
+              >
+                {t("detail.keepIt")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void removePlace()}
+                disabled={busy}
+                className="flex-1 rounded-xl bg-coral px-3 py-2 text-[12px] font-bold text-white transition-colors hover:bg-[#cf513a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70"
+              >
+                {pending === "delete" ? t("detail.removing") : t("detail.removePlace")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onEdit}
+              disabled={busy}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-[12.5px] font-bold text-cream transition-all duration-200 hover:-translate-y-px hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-60"
+            >
+              <Pencil className="h-3.5 w-3.5" strokeWidth={2.3} />
+              {t("detail.editPlace")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              disabled={busy}
+              aria-label={t("detail.removeAria", { name: place.name })}
+              className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-line-strong bg-white/70 text-muted transition-colors hover:border-coral/30 hover:bg-coral/10 hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:opacity-60"
+            >
+              <Trash2 className="h-4 w-4" strokeWidth={2.1} />
+            </button>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

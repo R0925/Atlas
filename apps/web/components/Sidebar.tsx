@@ -1,0 +1,376 @@
+"use client";
+
+import { useMemo } from "react";
+import {
+  calculateStats,
+  CATEGORY_KEYS,
+  CATEGORY_META,
+  STATUS_KEYS,
+  type Place,
+  type PlaceCategory,
+  type PlaceStatus,
+} from "@atlas/shared";
+import { CloudOff, RotateCcw, Search, Star, WifiOff, X } from "lucide-react";
+import { BrandMark } from "./BrandMark";
+import { CategoryIcon } from "./CategoryIcon";
+import { cx } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/client";
+import { STATUS_STYLES } from "@/lib/ui";
+
+interface SidebarProps {
+  places: Place[];
+  filteredPlaces: Place[];
+  selectedId: string | null;
+  loading: boolean;
+  error: string | null;
+  search: string;
+  category: PlaceCategory | "all";
+  status: PlaceStatus | "all";
+  hasFilters: boolean;
+  onSearchChange: (value: string) => void;
+  onCategoryChange: (value: PlaceCategory | "all") => void;
+  onStatusChange: (value: PlaceStatus | "all") => void;
+  onSelect: (place: Place) => void;
+  onRetry: () => void;
+  onClearFilters: () => void;
+}
+
+function Stat({ value, label, accent }: { value: string; label: string; accent?: boolean }) {
+  return (
+    <div className="flex flex-col items-center gap-1.5 px-1">
+      <span
+        className={cx(
+          "font-display text-[22px] font-semibold leading-none tracking-[-0.01em]",
+          accent ? "text-[#9A6A16]" : "text-ink",
+        )}
+      >
+        {value}
+      </span>
+      <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted/80">{label}</span>
+    </div>
+  );
+}
+
+function PlaceCard({
+  place,
+  selected,
+  onSelect,
+}: {
+  place: Place;
+  selected: boolean;
+  onSelect: (place: Place) => void;
+}) {
+  const { t, formatRating } = useI18n();
+  const meta = CATEGORY_META[place.category];
+  const status = STATUS_STYLES[place.status];
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(place)}
+      aria-pressed={selected}
+      className={cx(
+        "group flex w-full items-start gap-3 rounded-[20px] border p-3 text-start transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
+        selected
+          ? "border-forest/35 bg-white shadow-[0_14px_32px_-22px_rgba(28,42,36,0.55)] ring-1 ring-forest/10"
+          : "border-line/75 bg-white/55 hover:-translate-y-px hover:border-line hover:bg-white hover:shadow-[0_12px_28px_-24px_rgba(28,42,36,0.45)]",
+      )}
+    >
+      <span
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] transition-transform duration-200 group-hover:scale-[1.04]"
+        style={{ backgroundColor: meta.softColor, color: meta.color }}
+      >
+        <CategoryIcon category={place.category} className="h-[21px] w-[21px]" strokeWidth={2.1} />
+      </span>
+
+      <span className="min-w-0 flex-1">
+        <span className="flex items-start justify-between gap-2">
+          <span className="truncate font-display text-[18px] font-semibold leading-[1.2] tracking-[-0.01em] text-ink">
+            {place.name}
+          </span>
+          <span
+            className={cx(
+              "mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-[3px] text-[9.5px] font-extrabold uppercase tracking-[0.09em]",
+              status.pill,
+            )}
+          >
+            <span className={cx("h-1.5 w-1.5 rounded-full", status.dot)} />
+            {t(`status.${place.status}.label`)}
+          </span>
+        </span>
+
+        <span className="mt-1 flex items-center gap-1.5 text-[12.5px] font-medium text-muted">
+          <span className="truncate">{place.country || t("common.somewhere")}</span>
+          <span className="text-line-strong" aria-hidden="true">
+            ·
+          </span>
+          <span className="shrink-0">{t(`category.${place.category}.short`)}</span>
+          {place.rating ? (
+            <span className="ms-auto inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-bold text-[#9A6A16]">
+              <Star className="h-3 w-3 fill-current" strokeWidth={0} />
+              {formatRating(place.rating)}
+            </span>
+          ) : null}
+        </span>
+
+        {place.notes ? (
+          <span className="mt-1.5 block truncate text-[12px] leading-relaxed text-muted/75">{place.notes}</span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+function SidebarSkeleton() {
+  return (
+    <div className="space-y-2.5" aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((item) => (
+        <div key={item} className="flex animate-pulse items-start gap-3 rounded-[20px] border border-line/70 bg-white/50 p-3">
+          <div className="h-11 w-11 rounded-[15px] bg-sand/70" />
+          <div className="flex-1 space-y-2 py-1">
+            <div className="h-3.5 w-1/2 rounded-full bg-sand/80" />
+            <div className="h-2.5 w-2/3 rounded-full bg-sand/55" />
+            <div className="h-2.5 w-4/5 rounded-full bg-sand/40" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Sidebar({
+  places,
+  filteredPlaces,
+  selectedId,
+  loading,
+  error,
+  search,
+  category,
+  status,
+  hasFilters,
+  onSearchChange,
+  onCategoryChange,
+  onStatusChange,
+  onSelect,
+  onRetry,
+  onClearFilters,
+}: SidebarProps) {
+  const { t, formatNumber, formatRating } = useI18n();
+  const stats = useMemo(() => calculateStats(places), [places]);
+  const statusCounts: Record<PlaceStatus | "all", number> = {
+    all: stats.total,
+    dreaming: stats.dreaming,
+    planned: stats.planned,
+    visited: stats.visited,
+  };
+
+  return (
+    <aside
+      aria-label={t("sidebar.aria")}
+      className="relative z-20 order-2 -mt-5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[28px] border-e border-line/80 bg-cream shadow-[0_-18px_45px_-25px_rgba(28,42,36,0.4)] lg:order-1 lg:mt-0 lg:h-full lg:w-[436px] lg:flex-none lg:rounded-none lg:shadow-none"
+    >
+      <div className="shrink-0 px-5 pb-1 pt-4 sm:px-6 lg:px-7 lg:pt-7">
+        {/* Brand */}
+        <div className="hidden items-center gap-3 lg:flex">
+          <BrandMark className="h-11 w-11" />
+          <div>
+            <p className="font-display text-[32px] font-semibold leading-none tracking-[-0.025em] text-ink">
+              Atlas<span className="text-coral">.</span>
+            </p>
+            <p className="mt-1.5 text-[12.5px] font-medium text-muted">{t("sidebar.tagline")}</p>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-4 divide-x divide-line rounded-2xl border border-line/80 bg-paper/70 py-2.5 lg:mt-4 lg:py-3">
+          <Stat value={formatNumber(stats.total)} label={t("sidebar.stat.places")} />
+          <Stat value={formatNumber(stats.countries)} label={t("sidebar.stat.countries")} />
+          <Stat value={formatNumber(stats.visited)} label={t("sidebar.stat.visited")} />
+          <Stat
+            value={stats.averageRating !== null ? formatRating(stats.averageRating) : "—"}
+            label={t("sidebar.stat.avgRating")}
+            accent
+          />
+        </div>
+
+        {/* Search */}
+        <div className="relative mt-3 lg:mt-4">
+          <Search
+            className="pointer-events-none absolute start-4 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted/70"
+            strokeWidth={2.2}
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder={t("sidebar.searchPlaceholder")}
+            aria-label={t("sidebar.searchLabel")}
+            className="h-11 w-full rounded-2xl border border-line bg-white/70 ps-11 pe-10 text-[13.5px] font-medium text-ink placeholder:text-muted/65 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => onSearchChange("")}
+              aria-label={t("sidebar.clearSearch")}
+              className="absolute end-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-paper hover:text-ink"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+            </button>
+          ) : null}
+        </div>
+
+        {/* Status segmented control */}
+        <div
+          className="mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1"
+          role="group"
+          aria-label={t("sidebar.statusGroup")}
+        >
+          {(["all", ...STATUS_KEYS] as const).map((key) => {
+            const active = status === key;
+            const label = key === "all" ? t("sidebar.all") : t(`status.${key}.label`);
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => onStatusChange(key)}
+                aria-pressed={active}
+                className={cx(
+                  "flex flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[12px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                  active ? "bg-ink text-cream shadow-[0_6px_14px_-8px_rgba(28,42,36,0.8)]" : "text-muted hover:bg-white/70 hover:text-ink",
+                )}
+              >
+                <span>{label}</span>
+                <span className={cx("text-[10px] font-extrabold tabular-nums", active ? "text-cream/60" : "text-muted/55")}>
+                  {formatNumber(statusCounts[key])}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Category chips */}
+        <div className="scrollbar-none -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
+          <button
+            type="button"
+            onClick={() => onCategoryChange("all")}
+            aria-pressed={category === "all"}
+            className={cx(
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+              category === "all"
+                ? "border-transparent bg-ink text-cream"
+                : "border-line/80 bg-white/55 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
+            )}
+          >
+            {t("sidebar.allTypes")}
+          </button>
+          {CATEGORY_KEYS.map((key) => {
+            const meta = CATEGORY_META[key];
+            const active = category === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => onCategoryChange(active ? "all" : key)}
+                aria-pressed={active}
+                className={cx(
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                  active
+                    ? "border-transparent text-white shadow-[0_8px_16px_-10px_rgba(28,42,36,0.8)]"
+                    : "border-line/80 bg-white/55 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
+                )}
+                style={active ? { backgroundColor: meta.color } : undefined}
+              >
+                <CategoryIcon category={key} className="h-3.5 w-3.5" strokeWidth={2.3} />
+                {t(`category.${key}.short`)}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* List heading */}
+        <div className="mt-3 flex items-center justify-between gap-3 pb-2.5 pt-1">
+          <h2 className="font-display text-[19px] font-semibold tracking-[-0.01em] text-ink">
+            {t("sidebar.placesHeading")}
+            <span className="ms-2 font-sans text-[11.5px] font-bold tabular-nums text-muted/75">
+              {formatNumber(filteredPlaces.length)}
+            </span>
+          </h2>
+          {hasFilters ? (
+            <button
+              type="button"
+              onClick={onClearFilters}
+              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-bold text-coral transition-colors hover:bg-coral/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40"
+            >
+              <RotateCcw className="h-3 w-3" strokeWidth={2.5} />
+              {t("sidebar.clearFilters")}
+            </button>
+          ) : (
+            <span className="text-[9.5px] font-bold uppercase tracking-[0.15em] text-muted/60">
+              {t("sidebar.latestFirst")}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Scrollable list */}
+      <div className="atlas-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-0.5 sm:px-6 lg:px-7">
+        {loading && places.length === 0 ? (
+          <SidebarSkeleton />
+        ) : error && places.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-line-strong bg-paper/50 px-6 py-10 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-coral/10 text-coral">
+              <WifiOff className="h-5 w-5" strokeWidth={2.1} />
+            </span>
+            <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.errorTitle")}</p>
+            <p className="mt-1.5 max-w-[240px] text-[12.5px] leading-relaxed text-muted">{error}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-cream transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+            >
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.5} />
+              {t("sidebar.tryAgain")}
+            </button>
+          </div>
+        ) : filteredPlaces.length === 0 && places.length > 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-line-strong bg-paper/50 px-6 py-10 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sage text-forest">
+              <CloudOff className="h-5 w-5" strokeWidth={2.1} />
+            </span>
+            <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.noMatchTitle")}</p>
+            <p className="mt-1.5 max-w-[240px] text-[12.5px] leading-relaxed text-muted">
+              {t("sidebar.noMatchBody")}
+            </p>
+            <button
+              type="button"
+              onClick={onClearFilters}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-white px-4 py-2 text-[12px] font-bold text-ink transition-colors hover:border-forest/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+            >
+              {t("sidebar.clearFilters")}
+            </button>
+          </div>
+        ) : places.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-line-strong bg-paper/50 px-6 py-10 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sage font-display text-[22px] font-semibold text-forest">
+              +
+            </span>
+            <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.emptyTitle")}</p>
+            <p className="mt-1.5 max-w-[250px] text-[12.5px] leading-relaxed text-muted">
+              {t("sidebar.emptyBody")}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {filteredPlaces.map((place) => (
+              <PlaceCard key={place.id} place={place} selected={selectedId === place.id} onSelect={onSelect} />
+            ))}
+            {error ? (
+              <p className="rounded-xl bg-coral/10 px-3 py-2 text-[12px] font-medium text-[#A3442F]">{error}</p>
+            ) : null}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
