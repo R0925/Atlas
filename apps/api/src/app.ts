@@ -11,12 +11,20 @@ import {
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import type { AtlasAuth } from "./auth.js";
 import { ApiError, parseWithSchema } from "./errors.js";
 import { geocodePlaces, type GeocoderOptions } from "./geocode.js";
-import type { PlaceStore } from "./store.js";
+import type { PlaceRepository, UserPlaceStore } from "./repository.js";
+
+interface AppVariables {
+  userId: string;
+  userPlaces: UserPlaceStore;
+}
 
 export interface AppOptions {
   allowedOrigins?: string[];
+  auth?: AtlasAuth;
+  getSession?: (headers: Headers) => Promise<{ user: { id: string } } | null>;
   geocode?: (query: string, language: string) => Promise<GeocodeResult[]>;
   enableLogger?: boolean;
   geocodeOptions?: GeocoderOptions;
@@ -38,14 +46,14 @@ function requireId(c: Context): string {
   return id;
 }
 
-function findPlaceOrThrow(store: PlaceStore, id: string): Place {
-  const place = store.get(id);
+async function findPlaceOrThrow(store: UserPlaceStore, id: string): Promise<Place> {
+  const place = await store.get(id);
   if (!place) throw new ApiError(404, "PLACE_NOT_FOUND", "We couldn't find that place. It may have been removed.");
   return place;
 }
 
-export function createApp(store: PlaceStore, options: AppOptions = {}) {
-  const app = new Hono();
+export function createApp(repository: PlaceRepository, options: AppOptions = {}) {
+  const app = new Hono<{ Variables: AppVariables }>();
   const allowedOrigins = options.allowedOrigins ?? (process.env.WEB_ORIGIN ?? "http://localhost:3000").split(",").map((origin) => origin.trim());
   const geocoder =
     options.geocode ??
@@ -61,37 +69,58 @@ export function createApp(store: PlaceStore, options: AppOptions = {}) {
       origin: (origin) => (allowedOrigins.includes(origin) ? origin : (allowedOrigins[0] ?? "")),
       allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
       allowHeaders: ["Content-Type"],
+      credentials: true,
       maxAge: 86400,
     }),
   );
 
-  app.get("/", (c) =>
-    c.json({
-      name: "Atlas API",
-      version: "0.1.0",
-      description: "A small REST API for the places you dream about, plan, and remember.",
-      endpoints: [
-        "GET /health",
-        "GET /api/places",
-        "POST /api/places",
-        "GET /api/places/:id",
-        "PATCH /api/places/:id",
-        "DELETE /api/places/:id",
-        "GET /api/stats",
-        "GET /api/geocode?q=&lang=en|fa",
-      ],
-    }),
+  app.use("/api/*", async (c, next) => {
+    const path = c.req.path;
+    if (path.startsWith("/api/auth/") || path === "/api/geocode" || c.req.method === "OPTIONS") return next();
+
+    const resolveSession = options.getSession ?? (options.auth ? async (headers: Headers) => options.auth!.api.getSession({ headers }) : null);
+    if (!resolveSession) throw new ApiError(503, "AUTH_UNAVAILABLE", "Account service is not configured.");
+    const session = await resolveSession(c.req.raw.headers);
+    if (!session?.user?.id) throw new ApiError(401, "UNAUTHORIZED", "Please sign in to view your atlas.");
+
+    await repository.ensureUser(session.user.id);
+    c.set("userId", session.user.id);
+    c.set("userPlaces", repository.forUser(session.user.id));
+    return next();
+  });
+
+  app.on(["GET", "POST"], "/api/auth/*", (c) => {
+    if (!options.auth) throw new ApiError(503, "AUTH_UNAVAILABLE", "Account service is not configured.");
+    return options.auth.handler(c.req.raw);
+  });
+
+  app.get(
+    "/",
+    (c) =>
+      c.json({
+        name: "Atlas API",
+        version: "0.1.0",
+        description: "A private travel journal for every Atlas account.",
+        endpoints: [
+          "GET /health",
+          "POST /api/auth/sign-up/email",
+          "POST /api/auth/sign-in/email",
+          "GET /api/auth/get-session",
+          "POST /api/auth/sign-out",
+          "GET /api/places (requires an account)",
+          "POST /api/places (requires an account)",
+          "GET /api/places/:id (requires an account)",
+          "PATCH /api/places/:id (requires an account)",
+          "DELETE /api/places/:id (requires an account)",
+          "GET /api/stats (requires an account)",
+          "GET /api/geocode?q=&lang=en|fa",
+        ],
+      }),
   );
 
-  app.get("/health", (c) =>
-    c.json({
-      status: "ok",
-      places: store.count(),
-      uptime: Math.round(process.uptime()),
-    }),
-  );
+  app.get("/health", (c) => c.json({ status: "ok", uptime: Math.round(process.uptime()) }));
 
-  app.get("/api/places", (c) => {
+  app.get("/api/places", async (c) => {
     const raw = c.req.query();
     const filterInput: Record<string, string> = {};
     for (const key of FILTER_KEYS) {
@@ -100,47 +129,44 @@ export function createApp(store: PlaceStore, options: AppOptions = {}) {
     }
 
     const filters = parseWithSchema(placeListQuerySchema, filterInput);
-    const data = store.list(filters);
-    const body: PlaceListResponse = {
-      data,
-      meta: { total: store.count(), filtered: data.length },
-    };
+    const store = c.get("userPlaces");
+    const data = await store.list(filters);
+    const total = await store.count();
+    const body: PlaceListResponse = { data, meta: { total, filtered: data.length } };
     return c.json(body);
   });
 
   app.post("/api/places", async (c) => {
     const input = parseWithSchema(placeInputSchema, await readJsonBody(c));
-    const place = store.create(input);
+    const place = await c.get("userPlaces").create(input);
     c.header("Location", `/api/places/${place.id}`);
     return c.json({ data: place }, 201);
   });
 
-  app.get("/api/places/:id", (c) => {
-    const place = findPlaceOrThrow(store, requireId(c));
+  app.get("/api/places/:id", async (c) => {
+    const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
     return c.json({ data: place });
   });
 
   app.patch("/api/places/:id", async (c) => {
     const id = requireId(c);
-    findPlaceOrThrow(store, id);
+    const store = c.get("userPlaces");
+    const existing = await findPlaceOrThrow(store, id);
     const patch = parseWithSchema(placeUpdateSchema, await readJsonBody(c));
-    const updated = findPlaceOrThrow(store, id);
-    store.update(id, patch);
-    return c.json({ data: store.get(updated.id) });
+    await store.update(id, patch);
+    return c.json({ data: await store.get(existing.id) });
   });
 
-  app.delete("/api/places/:id", (c) => {
-    const id = requireId(c);
-    const removed = store.remove(id);
+  app.delete("/api/places/:id", async (c) => {
+    const removed = await c.get("userPlaces").remove(requireId(c));
     if (!removed) throw new ApiError(404, "PLACE_NOT_FOUND", "We couldn't find that place. It may have been removed.");
     return c.body(null, 204);
   });
 
-  app.get("/api/stats", (c) => c.json({ data: store.stats() }));
+  app.get("/api/stats", async (c) => c.json({ data: await c.get("userPlaces").stats() }));
 
   app.get("/api/geocode", async (c) => {
     const query = parseWithSchema(geocodeQuerySchema, { q: c.req.query("q") ?? "" });
-    // Only the two UI languages are supported; anything else falls back to English.
     const language = c.req.query("lang") === "fa" ? "fa" : "en";
     try {
       const results = await geocoder(query.q, language);

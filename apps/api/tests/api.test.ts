@@ -23,7 +23,14 @@ function makeApp(
   options: { seed?: boolean; geocode?: (query: string, language: string) => Promise<GeocodeResult[]> } = {},
 ) {
   const store = new PlaceStore({ filePath: null, seed: options.seed ?? true, now: fixedNow });
-  return { app: createApp(store, { enableLogger: false, geocode: options.geocode }), store };
+  return {
+    app: createApp(store, {
+      enableLogger: false,
+      geocode: options.geocode,
+      getSession: async () => ({ user: { id: "test-user" } }),
+    }),
+    store,
+  };
 }
 
 function jsonRequest(method: string, body: unknown) {
@@ -43,6 +50,42 @@ afterEach(() => {
 });
 
 describe("service routes", () => {
+  it("requires a session to access private journals", async () => {
+    const store = new PlaceStore({ filePath: null, seed: true, now: fixedNow });
+    const app = createApp(store, { enableLogger: false, getSession: async () => null });
+    const response = await app.request("/api/places");
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: "UNAUTHORIZED" } });
+  });
+
+  it("scopes place access to the authenticated user", async () => {
+    const stores = new Map<string, PlaceStore>();
+    const repository = {
+      forUser(userId: string) {
+        let store = stores.get(userId);
+        if (!store) {
+          store = new PlaceStore({ filePath: null, seed: false, now: fixedNow });
+          stores.set(userId, store);
+        }
+        return store;
+      },
+      async ensureUser() {},
+    };
+    const app = createApp(repository, {
+      enableLogger: false,
+      getSession: async (headers) => ({ user: { id: headers.get("x-test-user") ?? "first-user" } }),
+    });
+    const first = await app.request("/api/places", jsonRequest("POST", sampleInput));
+    expect(first.status).toBe(201);
+    const created = (await first.json()) as { data: Place };
+
+    const secondUserHeaders = { "x-test-user": "second-user" };
+    const secondList = await app.request("/api/places", { headers: secondUserHeaders });
+    expect((await secondList.json() as PlaceListResponse).data).toEqual([]);
+    const cannotRead = await app.request(`/api/places/${created.data.id}`, { headers: secondUserHeaders });
+    expect(cannotRead.status).toBe(404);
+  });
+
   it("describes the API and reports health", async () => {
     const { app } = makeApp();
 
@@ -52,7 +95,7 @@ describe("service routes", () => {
 
     const health = await app.request("/health");
     expect(health.status).toBe(200);
-    expect(await health.json()).toMatchObject({ status: "ok", places: 14 });
+    expect(await health.json()).toMatchObject({ status: "ok" });
   });
 
   it("returns a JSON 404 for unknown routes", async () => {

@@ -7,7 +7,7 @@
     "apps/web/.env",
     "apps/web/.env.local"
   ],
-  "globalEnv": ["PORT", "DATA_FILE", "WEB_ORIGIN", "API_URL", "NEXT_PUBLIC_API_BASE"],
+  "globalEnv": ["PORT", "DATA_FILE", "WEB_ORIGIN", "API_URL", "NEXT_PUBLIC_API_BASE", "MONGODB_URI", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

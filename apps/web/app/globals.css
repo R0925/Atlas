@@ -423,25 +423,37 @@
   }
 }
 
+/* Keyframes only move on Y/scale; the element's own -translate-x-1/2 class handles horizontal centring. */
 @keyframes atlas-toast-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 12px) scale(0.96);
+    transform: translateY(12px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes atlas-toast-in-top {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes atlas-pin-banner-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -8px);
+    transform: translateY(-8px);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
 }
 
@@ -455,7 +467,7 @@
   animation: atlas-detail-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .atlas-toast {
-  animation: atlas-toast-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: atlas-toast-in-top 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .atlas-pin-banner {
   animation: atlas-pin-banner-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -467,6 +479,9 @@
   }
   [dir="rtl"] .atlas-detail {
     animation-name: atlas-detail-in-desktop-rtl;
+  }
+  .atlas-toast {
+    animation-name: atlas-toast-in;
   }
 }
 

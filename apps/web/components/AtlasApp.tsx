@@ -9,12 +9,13 @@ import {
   type PlaceInput,
   type PlaceStatus,
 } from "@atlas/shared";
-import { Check, CircleAlert, Info, LoaderCircle, MapPin, Plus, X } from "lucide-react";
+import { Check, CircleAlert, Info, LoaderCircle, LogOut, MapPin, Plus, UserRound, X } from "lucide-react";
 import { createPlace, deletePlace, fetchPlaces, updatePlace } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { cx, roundCoordinate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
 import { useSheetDrawer } from "@/lib/useSheetDrawer";
+import type { AuthUser } from "@/lib/auth";
 import type { MapFocus } from "./MapView";
 import { BrandMark } from "./BrandMark";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -64,6 +65,8 @@ interface FilterState {
 
 interface AtlasAppProps {
   initialPlaces: Place[] | null;
+  user: AuthUser;
+  onSignOut: () => Promise<boolean>;
 }
 
 function matchesFilters(place: Place, filters: FilterState): boolean {
@@ -74,7 +77,7 @@ function matchesFilters(place: Place, filters: FilterState): boolean {
   return `${place.name} ${place.country} ${place.notes}`.toLowerCase().includes(query);
 }
 
-export function AtlasApp({ initialPlaces }: AtlasAppProps) {
+export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
   const { t, count, formatNumber } = useI18n();
   const { rootRef, snap: sheetSnap, revealMap, handleProps: sheetHandleProps } = useSheetDrawer();
   const [places, setPlaces] = useState<Place[]>(initialPlaces ?? []);
@@ -90,6 +93,7 @@ export function AtlasApp({ initialPlaces }: AtlasAppProps) {
   const [pinMode, setPinMode] = useState(false);
   const [modal, setModal] = useState<PlaceModalState | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const focusNonce = useRef(0);
 
   const stats = useMemo(() => calculateStats(places), [places]);
@@ -398,8 +402,42 @@ export function AtlasApp({ initialPlaces }: AtlasAppProps) {
               )}
             >
               <Plus className="h-4 w-4" strokeWidth={2.6} />
-              {t("topbar.addPlace")}
+              <span className="hidden sm:inline">{t("topbar.addPlace")}</span>
             </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((open) => !open)}
+                aria-label={t("auth.accountMenu")}
+                aria-expanded={accountMenuOpen}
+                title={user.name}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/60 bg-cream/90 text-ink shadow-[0_10px_28px_-16px_rgba(28,42,36,0.45)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+              >
+                <UserRound className="h-4 w-4" strokeWidth={2.2} />
+              </button>
+              {accountMenuOpen ? (
+                <div className="absolute end-0 top-[calc(100%+8px)] z-[1200] w-60 rounded-2xl border border-line bg-cream p-2.5 shadow-[0_20px_50px_-24px_rgba(28,42,36,0.55)]">
+                  <div className="truncate px-2.5 py-2">
+                    <p className="truncate text-[13px] font-extrabold text-ink">{user.name}</p>
+                    <p className="truncate text-[11px] font-medium text-muted">{user.email}</p>
+                  </div>
+                  <div className="my-1 border-t border-line" />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const signedOut = await onSignOut();
+                      if (signedOut) setAccountMenuOpen(false);
+                      else notify(t("auth.errorNetwork"), "error");
+                    }}
+                    className="flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+                  >
+                    <LogOut className="h-4 w-4 text-muted" aria-hidden="true" />
+                    {t("auth.signOut")}
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -448,7 +486,11 @@ export function AtlasApp({ initialPlaces }: AtlasAppProps) {
           key={toast.id}
           role={toast.tone === "error" ? "alert" : "status"}
           aria-live="polite"
-          className="atlas-toast fixed bottom-6 left-1/2 z-[3000] flex max-w-[calc(100vw-28px)] -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/10 bg-ink py-2.5 ps-3 pe-2 text-[12.5px] font-semibold text-cream shadow-[0_24px_50px_-18px_rgba(15,30,24,0.8)] lg:bottom-8"
+          className={cx(
+            // Phones show the toast at the top centre, tucked under the top bar (and below the pin-mode banner when that is open); desktop keeps it bottom centre.
+            "atlas-toast fixed left-1/2 z-[3000] flex w-max max-w-[calc(100vw-28px)] -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/10 bg-ink py-2.5 ps-3 pe-2 text-[12.5px] font-semibold text-cream shadow-[0_24px_50px_-18px_rgba(15,30,24,0.8)] lg:top-auto lg:bottom-8",
+            pinMode ? "top-[114px]" : "top-16",
+          )}
         >
           <span
             className={cx(

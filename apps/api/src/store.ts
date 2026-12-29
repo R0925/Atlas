@@ -13,6 +13,7 @@ import {
 } from "@atlas/shared";
 import { z } from "zod";
 import { SEED_PLACES } from "./seed.js";
+import type { PlaceRepository } from "./repository.js";
 
 const storedPlacesSchema = z.array(placeSchema);
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -24,7 +25,7 @@ export interface PlaceStoreOptions {
   now?: () => Date;
 }
 
-export class PlaceStore {
+export class PlaceStore implements PlaceRepository {
   private places: Place[] = [];
   private readonly filePath: string | null;
   private readonly now: () => Date;
@@ -40,6 +41,12 @@ export class PlaceStore {
       this.persist();
     }
   }
+
+  forUser(_userId: string): this {
+    return this;
+  }
+
+  async ensureUser(_userId: string): Promise<void> {}
 
   count(): number {
     return this.places.length;
