@@ -297,8 +297,9 @@ export function AuthGate() {
                   disabled={submitting || googlePending}
                   className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 text-[13px] font-bold text-cream shadow-[0_12px_28px_-18px_rgba(28,42,36,0.7)] transition-colors hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60"
                 >
-                  {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4 rtl:rotate-180" />}
                   {t(submitting ? "auth.working" : mode === "sign-in" ? "auth.signIn" : "auth.createAccount")}
+                  {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4 rtl:rotate-180" />}
+
                 </button>
               </form>
 

@@ -333,7 +333,6 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                   <label htmlFor="destination-search" className="atlas-label">
                     {t("modal.findDestination")}
                   </label>
-                  <span className="text-[10.5px] font-medium text-muted/65">{t("modal.poweredBy")}</span>
                 </div>
                 <div className="relative">
                   <Search
