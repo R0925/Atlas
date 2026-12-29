@@ -76,6 +76,8 @@ export const fa: Dictionary = {
   "sidebar.placesHeading": "مکان‌های شما",
   "sidebar.clearFilters": "پاک‌کردن فیلترها",
   "sidebar.latestFirst": "جدیدترین اول",
+  "sidebar.sheetShowMore": "نمایش مکان‌های بیشتر",
+  "sidebar.sheetShowMap": "نمایش نقشهٔ بیشتر",
   "sidebar.errorTitle": "نقشه در دسترس نیست",
   "sidebar.tryAgain": "تلاش دوباره",
   "sidebar.noMatchTitle": "مکانی پیدا نشد",

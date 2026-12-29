@@ -15,6 +15,8 @@ import { BrandMark } from "./BrandMark";
 import { CategoryIcon } from "./CategoryIcon";
 import { cx } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
+import type { SheetHandleProps } from "@/lib/useSheetDrawer";
+import type { SheetSnap } from "@/lib/sheet";
 import { STATUS_STYLES } from "@/lib/ui";
 
 interface SidebarProps {
@@ -27,6 +29,8 @@ interface SidebarProps {
   category: PlaceCategory | "all";
   status: PlaceStatus | "all";
   hasFilters: boolean;
+  sheetSnap: SheetSnap;
+  sheetHandleProps: SheetHandleProps;
   onSearchChange: (value: string) => void;
   onCategoryChange: (value: PlaceCategory | "all") => void;
   onStatusChange: (value: PlaceStatus | "all") => void;
@@ -148,6 +152,8 @@ export function Sidebar({
   category,
   status,
   hasFilters,
+  sheetSnap,
+  sheetHandleProps,
   onSearchChange,
   onCategoryChange,
   onStatusChange,
@@ -164,12 +170,32 @@ export function Sidebar({
     visited: stats.visited,
   };
 
+  const peeked = sheetSnap === "peek";
+  const handleLabel = t(sheetSnap === "expanded" ? "sidebar.sheetShowMap" : "sidebar.sheetShowMore");
+
   return (
     <aside
       aria-label={t("sidebar.aria")}
-      className="relative z-20 order-2 -mt-5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[28px] border-e border-line/80 bg-cream shadow-[0_-18px_45px_-25px_rgba(28,42,36,0.4)] lg:order-1 lg:mt-0 lg:h-full lg:w-[436px] lg:flex-none lg:rounded-none lg:shadow-none"
+      data-sheet-snap={sheetSnap}
+      className="atlas-sidebar absolute inset-x-0 bottom-0 z-[1050] flex flex-col overflow-hidden rounded-t-[28px] border-e border-line/80 bg-cream shadow-[0_-18px_45px_-25px_rgba(28,42,36,0.4)] lg:relative lg:inset-x-auto lg:bottom-auto lg:z-20 lg:order-1 lg:h-full lg:w-[436px] lg:flex-none lg:rounded-none lg:shadow-none"
     >
-      <div className="shrink-0 px-5 pb-1 pt-4 sm:px-6 lg:px-7 lg:pt-7">
+      {/* Mobile drag handle: press and drag to move the drawer over the map, tap to step between snaps */}
+      <div className="flex h-[26px] shrink-0 items-center justify-center lg:hidden">
+        <button
+          type="button"
+          {...sheetHandleProps}
+          aria-label={handleLabel}
+          title={handleLabel}
+          className="group flex h-full w-full cursor-grab touch-none items-center justify-center focus-visible:outline-none active:cursor-grabbing"
+        >
+          <span
+            aria-hidden="true"
+            className="h-[5px] w-11 rounded-full bg-ink/20 transition-[background-color,box-shadow] duration-150 group-hover:bg-ink/35 group-focus-visible:bg-forest/60 group-focus-visible:ring-4 group-focus-visible:ring-forest/15"
+          />
+        </button>
+      </div>
+
+      <div className="shrink-0 px-5 pb-1 pt-1 sm:px-6 lg:px-7 lg:pt-7">
         {/* Brand */}
         <div className="hidden items-center gap-3 lg:flex">
           <BrandMark className="h-11 w-11" />
@@ -250,7 +276,10 @@ export function Sidebar({
         </div>
 
         {/* Category chips */}
-        <div className="scrollbar-none -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
+        <div
+          inert={peeked}
+          className="scrollbar-none -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0"
+        >
           <button
             type="button"
             onClick={() => onCategoryChange("all")}
@@ -289,7 +318,7 @@ export function Sidebar({
         </div>
 
         {/* List heading */}
-        <div className="mt-3 flex items-center justify-between gap-3 pb-2.5 pt-1">
+        <div inert={peeked} className="mt-3 flex items-center justify-between gap-3 pb-2.5 pt-1">
           <h2 className="font-display text-[19px] font-semibold tracking-[-0.01em] text-ink">
             {t("sidebar.placesHeading")}
             <span className="ms-2 font-sans text-[11.5px] font-bold tabular-nums text-muted/75">
@@ -314,7 +343,10 @@ export function Sidebar({
       </div>
 
       {/* Scrollable list */}
-      <div className="atlas-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-0.5 sm:px-6 lg:px-7">
+      <div
+        inert={peeked}
+        className="atlas-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-0.5 sm:px-6 lg:px-7"
+      >
         {loading && places.length === 0 ? (
           <SidebarSkeleton />
         ) : error && places.length === 0 ? (

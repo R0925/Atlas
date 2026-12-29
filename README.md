@@ -12,7 +12,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 - **Find and filter** — free-text search across names, countries, and notes, status segments with counts, category chips, and a combined empty state with a “clear filters” shortcut.
 - **Stats at a glance** — total places, countries, visited count, and average rating.
 - **Server-rendered first paint** — the page fetches places on the server and falls back to a client retry with a friendly error state if the API is not up yet.
-- **Works on phones and desktops** — the sidebar becomes a scrollable bottom sheet under the map on small screens; the detail view becomes a sheet as well.
+- **Works on phones and desktops** — on small screens the map goes full-bleed and the sidebar becomes a draggable bottom-sheet drawer with three snap points (peek, mid, expanded). Drag the handle, tap it, or use the keyboard to uncover more of the map or more of the list; the detail view becomes a sheet as well.
 - **English and Persian, with full RTL** — every route lives under `/en` or `/fa`, and a language pill in the top bar switches between them. Persian mirrors the whole layout (sidebar, map tools, detail sheet, modal, toasts), uses Persian digits, the Solar Hijri calendar for dates, and sends `lang=fa` to destination search so suggestions come back in Persian. The choice is remembered in a cookie; visiting `/` redirects to the preferred language (cookie first, then `Accept-Language`, default English).
 - **Seeded and persistent** — the API seeds 14 starter places on first run and writes every change atomically to a JSON file.
 
@@ -60,8 +60,10 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       │   └── BrandMark.tsx
 │       ├── lib
 │       │   ├── i18n/            # config + Accept-Language parser, translate helpers, en/fa dictionaries, client provider
+│       │   ├── sheet.ts         # mobile drawer snap heights + flick/nearest snap selection
+│       │   ├── useSheetDrawer.ts # pointer-driven drawer state, writes --atlas-sheet-height
 │       │   ├── api.ts, format.ts, errors.ts, validation.ts, ui.ts
-│       ├── tests                # 35 Vitest tests (i18n, formatting, API client)
+│       ├── tests                # 41 Vitest tests (i18n, formatting, API client, drawer snaps)
 │       └── next.config.ts       # /backend/* → API_URL rewrite, globalNotFound
 └── packages
     └── shared                   # @atlas/shared (compiled to dist/ with tsc)
@@ -178,7 +180,7 @@ The same Zod schemas in `packages/shared` drive API validation, the web form, an
 ## How it works
 
 1. `proxy.ts` makes the locale part of every URL. It redirects unprefixed paths to `/en/...` or `/fa/...`, remembers the active locale in the `atlas.locale` cookie, and stays out of the way of `/backend`, `/_next`, and static files. `app/[locale]/layout.tsx` is the root layout: it renders `<html lang dir>`, loads the fonts (Fraunces + Manrope for Latin, Vazirmatn for Persian), builds localized metadata, and wraps the app in `I18nProvider`.
-2. `app/[locale]/page.tsx` is a dynamic server component. It fetches `GET {API_URL}/api/places` with a 4-second timeout and hands the list to the client-side `AtlasApp`. If the API is unreachable the page still renders; `AtlasApp` retries from the browser and shows an error state with a retry button if it still fails.
+2. `app/[locale]/page.tsx` is a dynamic server component. It fetches `GET {API_URL}/api/places` with a 4-second timeout and hands the list to the client-side `AtlasApp`. If the API is unreachable the page still renders; `AtlasApp` retries from the browser and shows an error state with a retry button if it still fails. Below 1024px the map fills the viewport and `useSheetDrawer` turns the sidebar into a three-stop bottom sheet (peek / mid / expanded), writing its live height to the `--atlas-sheet-height` CSS variable so the sheet, floating map tools, attribution, and Leaflet fit padding all stay in sync; selecting a place from an expanded drawer settles it back to mid so the map and pin are visible.
 3. **Translations** are plain typed objects in `lib/i18n/dictionaries/` (`en.ts` is the source of truth; `fa.ts` must match its keys). Components read strings, plurals, numbers, dates, ratings, and coordinates from `useI18n()`, so a missing key or a placeholder mismatch is caught by the type checker or the i18n tests. Place names, countries, and notes are user content and stay exactly as entered. Layout mirroring uses logical Tailwind utilities (`ps`/`pe`, `ms`/`me`, `start`/`end`), with a few `[dir="rtl"]` rules in `globals.css` for Leaflet, which always stays LTR internally.
 4. `AtlasApp` owns filters, selection, pin-drop mode, modal state, and toasts. The sidebar filters the loaded list instantly; stats are derived from the full list.
 5. Mutations go through `lib/api.ts` to `/backend/api/...`, which Next.js rewrites to the Hono API. `PlaceModal` validates with the shared schema before submitting, localizes both client issues and API field errors, and passes the active locale to destination search.
@@ -193,9 +195,9 @@ pnpm test
 
 - `apps/api/tests/api.test.ts` — 18 tests covering service routes, CRUD, validation, filtering, stats, persistence (write and reload), geocoding (success, language forwarding, validation, upstream failure), and error envelopes. Tests run against the Hono app in-process with an in-memory or temporary-file store.
 - `apps/api/tests/geocode.test.ts` — 1 test checking that `accept-language` reaches Nominatim and that cache entries are kept separate per language.
-- `apps/web/tests/` — 35 tests: `i18n.test.ts` (dictionary key/placeholder parity, interpolation, plurals and digits, `Accept-Language` and cookie negotiation, path switching, localized validation), `format.test.ts` (English and Persian coordinates, numbers, ratings, dates), and `api.test.ts` (request shapes including the geocode `lang` param, `204` handling, error mapping, network failures, abort propagation).
+- `apps/web/tests/` — 41 tests: `i18n.test.ts` (dictionary key/placeholder parity, interpolation, plurals and digits, `Accept-Language` and cookie negotiation, path switching, localized validation), `format.test.ts` (English and Persian coordinates, numbers, ratings, dates), `api.test.ts` (request shapes including the geocode `lang` param, `204` handling, error mapping, network failures, abort propagation), and `sheet.test.ts` (drawer snap heights on tall and short viewports, flick direction, nearest-snap releases).
 
-Browser flows (add via autocomplete, edit, status and rating changes, delete confirmation, filters, pin-drop mode, language switching, desktop and mobile layouts in both LTR and RTL) were also verified manually in headless Chrome.
+Browser flows (add via autocomplete, edit, status and rating changes, delete confirmation, filters, pin-drop mode, language switching, desktop and mobile layouts in both LTR and RTL, and the mobile drawer's drag, flick, tap, keyboard and list-scroll behaviour) were also verified manually in headless Chrome.
 
 ## Notes and limits
 

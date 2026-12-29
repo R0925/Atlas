@@ -77,6 +77,8 @@ export const en = {
   "sidebar.placesHeading": "Your places",
   "sidebar.clearFilters": "Clear filters",
   "sidebar.latestFirst": "Latest first",
+  "sidebar.sheetShowMore": "Show more places",
+  "sidebar.sheetShowMap": "Show more of the map",
   "sidebar.errorTitle": "The map is out of reach",
   "sidebar.tryAgain": "Try again",
   "sidebar.noMatchTitle": "No places match",

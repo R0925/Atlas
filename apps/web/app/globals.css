@@ -128,11 +128,15 @@
 /* -------------------------------------------------------------------------- */
 
 .leaflet-container {
-  background: #e4ddd0;
+  background: #b8d4d9; /* matches the filtered OSM ocean so the map fades in and ends cleanly */
   color: var(--color-ink);
   direction: ltr; /* Leaflet lays out panes and controls for LTR; app overlays handle RTL themselves. */
   font-family: var(--font-sans);
   outline: none;
+}
+/* Beat Leaflet's own `.leaflet-container { background: #ddd }` regardless of stylesheet order. */
+.leaflet-container.atlas-map-canvas {
+  background: #b8d4d9;
 }
 .leaflet-container:focus-visible {
   outline: 2px solid rgba(43, 89, 73, 0.55);
@@ -162,13 +166,15 @@
   text-decoration: underline;
 }
 
-/* Lift the attribution clear of the overlapping mobile sheet */
+/* Keep attribution and map tools clear of the mobile places drawer, but never above the top bar. */
 .leaflet-bottom.leaflet-left {
-  bottom: 20px;
+  bottom: min(calc(var(--atlas-sheet-height, 58dvh) + 8px), calc(100dvh - 136px));
+  transition: bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (min-width: 1024px) {
   .leaflet-bottom.leaflet-left {
     bottom: 0;
+    transition: none;
   }
 }
 
@@ -270,7 +276,7 @@
 .atlas-map-tools {
   position: absolute;
   left: 50%;
-  bottom: 40px;
+  bottom: min(calc(var(--atlas-sheet-height, 58dvh) + 28px), calc(100dvh - 112px));
   z-index: 900;
   display: flex;
   flex-direction: row;
@@ -283,6 +289,7 @@
   box-shadow: 0 16px 34px -16px rgba(28, 42, 36, 0.6);
   backdrop-filter: blur(10px);
   transform: translateX(-50%);
+  transition: bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (min-width: 1024px) {
   .atlas-map-tools {
@@ -290,6 +297,7 @@
     bottom: 28px;
     flex-direction: column;
     transform: none;
+    transition: none;
   }
   /* Mirrored layout: the detail panel moves to the left, so the tools move to the right. */
   [dir="rtl"] .atlas-map-tools {
@@ -330,6 +338,31 @@
     width: auto;
     height: 1px;
     margin: 2px 6px;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Mobile places drawer                                                      */
+/* -------------------------------------------------------------------------- */
+
+/* On small screens the sidebar is a bottom sheet over a full-height map. Its height lives in
+   --atlas-sheet-height, set by useSheetDrawer, so the map tools and attribution glide along. */
+@media (max-width: 1023px) {
+  .atlas-sidebar {
+    height: var(--atlas-sheet-height, 58dvh);
+    transition: height 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .atlas-app[data-sheet-dragging="true"] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* While a finger is on the handle, the sheet and its followers track it without easing. */
+  .atlas-app[data-sheet-dragging="true"] .atlas-sidebar,
+  .atlas-app[data-sheet-dragging="true"] .atlas-map-tools,
+  .atlas-app[data-sheet-dragging="true"] .leaflet-bottom.leaflet-left {
+    transition: none;
   }
 }
 

@@ -40,24 +40,52 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#039;");
 }
 
+/** Height of the mobile places drawer currently covering the bottom of the map (0 on desktop). */
+function sheetInset(map: LeafletMap): number {
+  const raw = getComputedStyle(map.getContainer()).getPropertyValue("--atlas-sheet-height");
+  const sheet = Number.parseFloat(raw);
+  if (!Number.isFinite(sheet) || sheet <= 0) return 0;
+  return Math.min(sheet, map.getSize().y);
+}
+
+/** Shift a target so it lands in the centre of the map area visible above the mobile drawer. */
+function centerAboveSheet(map: LeafletMap, lat: number, lng: number, zoom: number): [number, number] {
+  const inset = sheetInset(map);
+  if (inset <= 0) return [lat, lng];
+  const center = map.unproject(map.project([lat, lng], zoom).add([0, inset / 2]), zoom);
+  return [center.lat, center.lng];
+}
+
 function fitAllPlaces(map: LeafletMap, places: Place[], animate = true): void {
   if (places.length === 0) {
-    map.flyTo(INITIAL_CENTER, INITIAL_ZOOM, { duration: animate ? 0.8 : 0, animate });
+    map.flyTo(centerAboveSheet(map, INITIAL_CENTER[0], INITIAL_CENTER[1], INITIAL_ZOOM), INITIAL_ZOOM, {
+      duration: animate ? 0.8 : 0,
+      animate,
+    });
     return;
   }
 
   if (places.length === 1) {
     const only = places[0]!;
-    map.flyTo([only.lat, only.lng], 7, { duration: animate ? 0.9 : 0, animate });
+    map.flyTo(centerAboveSheet(map, only.lat, only.lng, 7), 7, { duration: animate ? 0.9 : 0, animate });
     return;
   }
 
   const bounds = L.latLngBounds(places.map((place) => [place.lat, place.lng] as [number, number]));
   const size = map.getSize();
-  const compact = size.x < 640 || size.y < 430;
+  const inset = sheetInset(map);
+  const visibleHeight = Math.max(120, size.y - inset);
+  const compact = size.x < 640 || visibleHeight < 430;
+  const topPadding = compact ? 74 : 76;
+  const bottomPadding =
+    inset > 0
+      ? Math.min(inset + 16, Math.max(0, size.y - topPadding - 120))
+      : compact
+        ? 92
+        : 86;
   map.flyToBounds(bounds, {
-    paddingTopLeft: compact ? [28, 74] : [48, 76],
-    paddingBottomRight: compact ? [32, 92] : [64, 86],
+    paddingTopLeft: compact ? [28, topPadding] : [48, topPadding],
+    paddingBottomRight: compact ? [32, bottomPadding] : [64, bottomPadding],
     maxZoom: 5.5,
     duration: animate ? 1 : 0,
     animate,
@@ -93,7 +121,8 @@ function MapBridge({
 
   useEffect(() => {
     if (!focus) return;
-    map.flyTo([focus.lat, focus.lng], focus.zoom ?? 6.5, { duration: 1.05 });
+    const zoom = focus.zoom ?? 6.5;
+    map.flyTo(centerAboveSheet(map, focus.lat, focus.lng, zoom), zoom, { duration: 1.05 });
   }, [focus, map]);
 
   return null;
@@ -114,7 +143,8 @@ function MapTools({ places, onNotify }: { places: Place[]; onNotify: MapViewProp
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocating(false);
-        map.flyTo([position.coords.latitude, position.coords.longitude], 10, { duration: 1.1 });
+        const { latitude, longitude } = position.coords;
+        map.flyTo(centerAboveSheet(map, latitude, longitude, 10), 10, { duration: 1.1 });
         onNotify(t("map.geoLocated"), "info");
       },
       () => {
@@ -187,7 +217,7 @@ export default function MapView({
   return (
     <div
       className={cx(
-        "relative h-full w-full overflow-hidden rounded-[26px] bg-[#e6dfd2] shadow-[0_18px_50px_-28px_rgba(28,42,36,0.45)] ring-1 ring-ink/10",
+        "relative h-full w-full overflow-hidden bg-[#e6dfd2] lg:rounded-[26px] lg:shadow-[0_18px_50px_-28px_rgba(28,42,36,0.45)] lg:ring-1 lg:ring-ink/10",
         pinMode && "atlas-map-pinning",
       )}
     >
@@ -203,7 +233,7 @@ export default function MapView({
         scrollWheelZoom
         zoomControl={false}
         attributionControl={false}
-        className="h-full w-full"
+        className="atlas-map-canvas h-full w-full"
       >
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

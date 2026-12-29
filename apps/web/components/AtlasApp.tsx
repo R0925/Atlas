@@ -14,6 +14,7 @@ import { createPlace, deletePlace, fetchPlaces, updatePlace } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { cx, roundCoordinate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
+import { useSheetDrawer } from "@/lib/useSheetDrawer";
 import type { MapFocus } from "./MapView";
 import { BrandMark } from "./BrandMark";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -24,7 +25,7 @@ import { Sidebar } from "./Sidebar";
 function MapLoading() {
   const { t } = useI18n();
   return (
-    <div className="flex h-full w-full items-center justify-center rounded-[26px] bg-[#e6dfd2] ring-1 ring-ink/10">
+    <div className="flex h-full w-full items-center justify-center bg-[#e6dfd2] lg:rounded-[26px] lg:ring-1 lg:ring-ink/10">
       <div className="flex flex-col items-center gap-3 text-center">
         <LoaderCircle className="h-6 w-6 animate-spin text-forest" strokeWidth={2.2} />
         <p className="font-display text-[17px] font-semibold text-ink/75">{t("app.mapLoading")}</p>
@@ -75,6 +76,7 @@ function matchesFilters(place: Place, filters: FilterState): boolean {
 
 export function AtlasApp({ initialPlaces }: AtlasAppProps) {
   const { t, count, formatNumber } = useI18n();
+  const { rootRef, snap: sheetSnap, revealMap, handleProps: sheetHandleProps } = useSheetDrawer();
   const [places, setPlaces] = useState<Place[]>(initialPlaces ?? []);
   const [loading, setLoading] = useState(initialPlaces === null);
   const [error, setError] = useState<string | null>(null);
@@ -163,6 +165,7 @@ export function AtlasApp({ initialPlaces }: AtlasAppProps) {
   }, [pinMode]);
 
   function flyToPlace(place: Place) {
+    revealMap();
     focusNonce.current += 1;
     setFocus({
       lat: place.lat,
@@ -314,7 +317,11 @@ export function AtlasApp({ initialPlaces }: AtlasAppProps) {
         });
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-paper lg:flex-row">
+    <div
+      ref={rootRef}
+      data-sheet-snap={sheetSnap}
+      className="atlas-app relative flex h-dvh w-full flex-col overflow-hidden bg-paper lg:flex-row"
+    >
       <Sidebar
         places={places}
         filteredPlaces={filteredPlaces}
@@ -325,6 +332,8 @@ export function AtlasApp({ initialPlaces }: AtlasAppProps) {
         category={category}
         status={status}
         hasFilters={hasFilters}
+        sheetSnap={sheetSnap}
+        sheetHandleProps={sheetHandleProps}
         onSearchChange={(value) => applyFilters({ search: value })}
         onCategoryChange={(value) => applyFilters({ category: value })}
         onStatusChange={(value) => applyFilters({ status: value })}
@@ -333,7 +342,7 @@ export function AtlasApp({ initialPlaces }: AtlasAppProps) {
         onClearFilters={clearFilters}
       />
 
-      <main className="atlas-stage relative order-1 h-[44dvh] min-h-[270px] shrink-0 lg:order-2 lg:h-full lg:min-h-0 lg:flex-1 lg:p-4 lg:ps-0">
+      <main className="atlas-stage absolute inset-0 h-full lg:relative lg:inset-auto lg:order-2 lg:h-full lg:min-h-0 lg:flex-1 lg:p-4 lg:ps-0">
         <MapView
           places={places}
           selectedId={selectedId}
@@ -409,7 +418,7 @@ export function AtlasApp({ initialPlaces }: AtlasAppProps) {
 
         {/* Empty atlas hint on the map */}
         {!loading && !error && places.length === 0 ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-10 z-[900] flex justify-center px-4">
+          <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--atlas-sheet-height,58dvh)+86px)] z-[900] flex justify-center px-4 lg:bottom-10">
             <div className="rounded-2xl border border-white/60 bg-cream/90 px-4 py-3 text-center shadow-lg backdrop-blur-md">
               <p className="font-display text-[17px] font-semibold text-ink">{t("topbar.emptyMapTitle")}</p>
               <p className="mt-0.5 text-[11.5px] text-muted">{t("topbar.emptyMapBody")}</p>
