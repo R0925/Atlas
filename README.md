@@ -8,7 +8,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 
 - **Interactive map** — Leaflet with OpenStreetMap tiles, colour-coded pins per category, a label on the selected pin, fly-to animation, “fit all places”, and browser geolocation.
 - **Add places three ways** — search a destination with autocomplete (OpenStreetMap Nominatim, proxied and cached by the API), type the details by hand, or enter **pin-drop mode** and click straight on the map.
-- **Full journal workflow** — switch status (Dreaming / Planning / Visited), set a 1–5 star rating (cleared automatically when a place is not visited), write up to 2,000 characters of notes, edit anything, and delete with a confirmation step.
+- **Full journal workflow** — switch status (Dreaming / Planning / Visited), set a 1–5 star rating (cleared automatically when a place is not visited), write up to 2,000 characters of notes, attach up to 24 photos per place in a gallery, edit anything, and delete with a confirmation step.
 - **Find and filter** — free-text search across names, countries, and notes, status segments with counts, category chips, and a combined empty state with a “clear filters” shortcut.
 - **Stats at a glance** — total places, countries, visited count, and average rating.
 - **Private accounts** — sign up and sign in with a name, email, and password. Better Auth stores password hashes and sessions in MongoDB; every place API request is scoped to the signed-in user, and logged-out visitors never receive journal data.
@@ -21,7 +21,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 | Layer | Choice |
 | --- | --- |
 | Frontend | Next.js `16.5.3` (App Router, Turbopack, `proxy.ts`), React `19.3.1`, Tailwind CSS v4, Leaflet 1.9 + react-leaflet 5, lucide-react, Fontsource (Fraunces + Manrope + Vazirmatn), hand-rolled typed dictionaries with `Intl` formatting |
-| Backend | Hono `5.0.6` on `@hono/node-server`, Better Auth `1.7`, Zod validation, MongoDB Node driver `6`, MongoDB `6+` |
+| Backend | Hono `5.0.6` on `@hono/node-server`, Better Auth `1.7`, Zod validation, MongoDB Node driver `6`, MongoDB `6+` with GridFS photo storage |
 | Shared | `@atlas/shared` — Zod schemas, TypeScript types, category/status metadata, `calculateStats`, `normalizePlaceInput` |
 | Tooling | pnpm workspaces, Turborepo, TypeScript 5.9, ESLint 9, Vitest 5 |
 
@@ -36,6 +36,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │   │   │   ├── auth.ts          # Better Auth email/password + MongoDB adapter
 │   │   │   ├── index.ts         # Mongo connection, server entry, graceful shutdown
 │   │   │   ├── repository.ts    # user-scoped Mongo journals + first-account import
+│   │   │   ├── images.ts        # ownership-scoped GridFS photo gallery
 │   │   │   ├── store.ts         # in-memory/JSON PlaceStore used by API tests
 │   │   │   ├── seed.ts          # 14-place in-memory fixture for API tests
 │   │   │   ├── geocode.ts       # Nominatim proxy with per-language in-memory cache
@@ -158,6 +159,7 @@ Base URL `http://localhost:4000` (or `http://localhost:3000/backend` through the
 | `POST /api/auth/sign-in/email` · `GET /api/auth/get-session` · `POST /api/auth/sign-out` | Manage the Better Auth email/password session |
 | `GET /api/places` | **Requires a session.** List only the signed-in user's places. Optional query params: `q`, `category`, `status`, `country` |
 | `POST /api/places` · `GET /api/places/:id` · `PATCH /api/places/:id` · `DELETE /api/places/:id` | **Requires a session.** Create/read/update/delete places belonging to the signed-in user |
+| `GET /api/places/:id/images` · `POST /api/places/:id/images` · `GET/DELETE /api/places/:id/images/:imageId` | **Requires a session.** Manage that place's photos; uploads accept JPEG, PNG, GIF, WebP or AVIF, up to 8 MB each and 24 per place |
 | `GET /api/stats` | **Requires a session.** Summarise only the signed-in user's journal |
 | `GET /api/geocode?q=&lang=` | Public destination lookup (`q` 2–120 chars, optional `lang=en|fa`, default `en`) via OpenStreetMap Nominatim; results are cached per language |
 
@@ -191,7 +193,7 @@ The same Zod schemas in `packages/shared` drive API validation, the web form, an
 4. `AuthGate` uses Better Auth's email/password endpoints and an HttpOnly session cookie; `AtlasApp` receives the authenticated account and owns filters, selection, pin-drop mode, modal state, and toasts.
 5. Place API routes require a valid session. `MongoPlaceRepository.forUser(userId)` gives each request a store scoped to that user, and the Mongo queries include `userId` so guessing another place ID never grants access. The public geocoder returns destination suggestions only.
 6. `MapView` is loaded dynamically with `ssr: false` because Leaflet needs `window`. Pins are `divIcon`s built from the category icons; clicking a pin or a sidebar card selects the place and flies the map to it.
-7. Better Auth stores users/password hashes/sessions in MongoDB. User place documents are stored in the same database with a user ID and a unique `(userId, id)` index. On signup the first account atomically claims the legacy import marker and receives the old JSON places; later accounts start empty. The legacy file is read-only and stays on disk.
+7. Better Auth stores users/password hashes/sessions in MongoDB. User place documents are stored in the same database with a user ID and a unique `(userId, id)` index. On signup the first account atomically claims the legacy import marker and receives the old JSON places; later accounts start empty. The legacy file is read-only and stays on disk. Photo binaries live in a GridFS bucket, with user and place ownership metadata checked on every list, read, and delete.
 
 ## Testing
 
@@ -199,11 +201,11 @@ The same Zod schemas in `packages/shared` drive API validation, the web form, an
 pnpm test
 ```
 
-- `apps/api/tests/api.test.ts` — tests covering session-required routes, user isolation, CRUD, validation, filtering, stats, persistence (write and reload), geocoding, and error envelopes. Tests run against the Hono app in-process with an in-memory store.
+- `apps/api/tests/api.test.ts` — tests covering session-required routes, user isolation, photo gallery upload/read/delete, CRUD, validation, filtering, stats, persistence, geocoding, and error envelopes. Tests run against the Hono app in-process with an in-memory store.
 - `apps/api/tests/geocode.test.ts` — 1 test checking that `accept-language` reaches Nominatim and that cache entries are kept separate per language.
-- `apps/web/tests/` — 47 tests, including `auth.test.ts` (session, sign-up/sign-in/sign-out requests and errors), `i18n.test.ts`, `format.test.ts`, `api.test.ts`, and `sheet.test.ts`.
+- `apps/web/tests/` — 50 tests, including `auth.test.ts` (session and auth requests), `i18n.test.ts`, `format.test.ts`, `api.test.ts` (including photo multipart requests), and `sheet.test.ts`.
 
-Browser flows (sign up, sign in/out, private per-user journals, first-account legacy import, CRUD, filters, pin-drop mode, language switching, desktop/mobile LTR and RTL, and the mobile drawer's drag/tap/scroll behaviour) were also verified manually in headless Chrome. Password reset and email verification are not enabled because no mail service is configured.
+Browser flows (sign up, sign in/out, private per-user journals, first-account legacy import, CRUD, filters, pin-drop mode, language switching, desktop/mobile LTR and RTL, and the mobile drawer's drag/tap/scroll behaviour) were verified manually in headless Chrome. Photo upload/list/read/delete and cross-user isolation were verified against MongoDB/GridFS. Password reset and email verification are not enabled because no mail service is configured.
 
 ## Notes and limits
 

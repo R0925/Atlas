@@ -9,6 +9,15 @@ import type {
 } from "@atlas/shared";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "/backend").replace(/\/$/, "");
+export const MAX_PLACE_IMAGES = 24;
+
+export interface PlaceImage {
+  id: string;
+  name: string;
+  contentType: string;
+  size: number;
+  uploadedAt: string;
+}
 
 export class ApiClientError extends Error {
   readonly status: number;
@@ -30,6 +39,7 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, headers, ...rest } = options;
+  const formDataBody = typeof FormData !== "undefined" && body instanceof FormData;
 
   let response: Response;
   try {
@@ -38,10 +48,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       credentials: "include",
       headers: {
         Accept: "application/json",
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(body !== undefined && !formDataBody ? { "Content-Type": "application/json" } : {}),
         ...headers,
       },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(body !== undefined ? { body: formDataBody ? (body as FormData) : JSON.stringify(body) } : {}),
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
@@ -99,4 +109,30 @@ export async function geocodePlaces(query: string, signal?: AbortSignal, locale?
   const lang = locale ? `&lang=${encodeURIComponent(locale)}` : "";
   const response = await request<GeocodeResponse>(`/api/geocode?q=${encodeURIComponent(query)}${lang}`, { signal });
   return response.data;
+}
+
+export async function fetchPlaceImages(placeId: string): Promise<PlaceImage[]> {
+  const response = await request<{ data: PlaceImage[] }>(`/api/places/${encodeURIComponent(placeId)}/images`);
+  return response.data;
+}
+
+export function placeImageUrl(placeId: string, imageId: string): string {
+  return `${API_BASE}/api/places/${encodeURIComponent(placeId)}/images/${encodeURIComponent(imageId)}`;
+}
+
+export async function uploadPlaceImage(placeId: string, file: File): Promise<PlaceImage> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await request<{ data: PlaceImage }>(`/api/places/${encodeURIComponent(placeId)}/images`, {
+    method: "POST",
+    body,
+  });
+  return response.data;
+}
+
+export async function deletePlaceImage(placeId: string, imageId: string): Promise<void> {
+  await request<void>(
+    `/api/places/${encodeURIComponent(placeId)}/images/${encodeURIComponent(imageId)}`,
+    { method: "DELETE" },
+  );
 }

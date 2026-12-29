@@ -11,6 +11,17 @@ export function errorMessage(error: unknown, t: Translate): string {
         return t("errors.notFound");
       case "GEOCODING_UNAVAILABLE":
         return t("errors.geocoding");
+      case "IMAGE_TOO_LARGE":
+        return t("detail.imageTooLarge");
+      case "IMAGE_TYPE_UNSUPPORTED":
+        return t("detail.imageTypeUnsupported");
+      case "IMAGE_LIMIT_REACHED":
+        return t("detail.imageLimit");
+      case "IMAGE_NOT_FOUND":
+        return t("detail.imageNotFound");
+      case "IMAGE_REQUIRED":
+      case "INVALID_IMAGE_UPLOAD":
+        return t("detail.imageUploadFailed");
       case "VALIDATION_ERROR":
         return t("validation.fixFields");
       case "INTERNAL_ERROR":

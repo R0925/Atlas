@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CATEGORY_META,
   STATUS_KEYS,
   type Place,
   type PlaceStatus,
 } from "@atlas/shared";
-import { ArrowUpRight, CalendarDays, MapPin, Pencil, Star, Trash2, X } from "lucide-react";
+import Image from "next/image";
+import { ArrowUpRight, CalendarDays, ImagePlus, LoaderCircle, MapPin, Pencil, Star, Trash2, X } from "lucide-react";
+import { deletePlaceImage, fetchPlaceImages, MAX_PLACE_IMAGES, placeImageUrl, uploadPlaceImage, type PlaceImage } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 import { CategoryIcon } from "./CategoryIcon";
 import { cx } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
@@ -25,10 +28,16 @@ interface PlaceDetailProps {
 type Pending = "status" | "rating" | "delete" | null;
 
 export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingChange, onDelete }: PlaceDetailProps) {
-  const { t, formatCoordinates, formatDate, formatNumber, formatRating } = useI18n();
+  const { t, count, formatCoordinates, formatDate, formatNumber, formatRating } = useI18n();
   const meta = CATEGORY_META[place.category];
   const [pending, setPending] = useState<Pending>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [images, setImages] = useState<PlaceImage[]>([]);
+  const [imagesLoading, setImagesLoading] = useState(true);
+  const [imagesUploading, setImagesUploading] = useState(false);
+  const [deletingImageId, setDeletingImageId] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
@@ -42,6 +51,64 @@ export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingCh
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [confirmingDelete, onClose]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchPlaceImages(place.id)
+      .then((items) => {
+        if (!cancelled) {
+          setImages(items);
+          setImageError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setImageError(errorMessage(error, t));
+      })
+      .finally(() => {
+        if (!cancelled) setImagesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [place.id, t]);
+
+  async function addImages(files: FileList | null) {
+    if (!files || files.length === 0 || imagesUploading) return;
+    setImageError(null);
+    const availableSlots = Math.max(0, MAX_PLACE_IMAGES - images.length);
+    if (availableSlots === 0) {
+      setImageError(t("detail.imageLimit"));
+      return;
+    }
+    const selected = Array.from(files);
+    if (selected.length > availableSlots) setImageError(t("detail.imageLimit"));
+    setImagesUploading(true);
+    try {
+      for (const file of selected.slice(0, availableSlots)) {
+        const uploaded = await uploadPlaceImage(place.id, file);
+        setImages((current) => [...current, uploaded]);
+      }
+    } catch (error) {
+      setImageError(errorMessage(error, t));
+    } finally {
+      setImagesUploading(false);
+      if (imageInputRef.current) imageInputRef.current.value = "";
+    }
+  }
+
+  async function removeImage(image: PlaceImage) {
+    if (deletingImageId || imagesUploading) return;
+    setImageError(null);
+    setDeletingImageId(image.id);
+    try {
+      await deletePlaceImage(place.id, image.id);
+      setImages((current) => current.filter((item) => item.id !== image.id));
+    } catch (error) {
+      setImageError(errorMessage(error, t));
+    } finally {
+      setDeletingImageId(null);
+    }
+  }
 
   async function changeStatus(next: PlaceStatus) {
     if (next === place.status || pending) return;
@@ -229,6 +296,89 @@ export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingCh
             <p className="mt-2 text-[13px] italic leading-relaxed text-muted/70">{t("detail.noNotes")}</p>
           )}
         </div>
+
+        {/* Photo gallery */}
+        <section className="mt-4" aria-label={t("detail.gallery")}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="atlas-label">{t("detail.gallery")}</span>
+                <span className="text-[10px] font-bold tabular-nums text-muted/65">
+                  {count(images.length, "detail.galleryCount.one", "detail.galleryCount.other")}
+                </span>
+              </div>
+              <p className="mt-1 text-[10px] leading-relaxed text-muted/70">{t("detail.galleryHelp")}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => imageInputRef.current?.click()}
+              disabled={imagesUploading || images.length >= MAX_PLACE_IMAGES}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-white/70 px-2.5 py-1.5 text-[10.5px] font-bold text-forest transition-colors hover:border-forest/40 hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-50"
+            >
+              {imagesUploading ? <LoaderCircle className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />}
+              {t(imagesUploading ? "detail.uploadingPhotos" : "detail.addPhotos")}
+            </button>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp,image/avif"
+              multiple
+              disabled={imagesUploading || images.length >= MAX_PLACE_IMAGES}
+              className="sr-only"
+              aria-label={t("detail.addPhotos")}
+              onChange={(event) => void addImages(event.currentTarget.files)}
+            />
+          </div>
+
+          {imageError ? (
+            <p className="mt-2 rounded-xl border border-coral/25 bg-coral/[0.07] px-3 py-2 text-[10.5px] font-semibold leading-relaxed text-[#9F4031]" role="alert">
+              {imageError}
+            </p>
+          ) : null}
+
+          {imagesLoading ? (
+            <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-muted/70" role="status">
+              <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+              {t("detail.loadingPhotos")}
+            </p>
+          ) : images.length > 0 ? (
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {images.map((image) => (
+                <div key={image.id} className="group relative aspect-square overflow-hidden rounded-xl border border-line bg-paper/60">
+                  <a
+                    href={placeImageUrl(place.id, image.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={t("detail.openPhoto", { name: image.name })}
+                    className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest/50"
+                  >
+                    <Image
+                      src={placeImageUrl(place.id, image.id)}
+                      alt={image.name}
+                      fill
+                      unoptimized
+                      sizes="(max-width: 1023px) 28vw, 100px"
+                      className="object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                    />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void removeImage(image)}
+                    disabled={busy || imagesUploading || deletingImageId !== null}
+                    aria-label={t("detail.removePhoto", { name: image.name })}
+                    className="absolute end-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-ink/75 text-white opacity-100 shadow-sm transition-colors hover:bg-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-wait disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                  >
+                    {deletingImageId === image.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 rounded-xl border border-dashed border-line-strong/70 px-3 py-2.5 text-[11px] leading-relaxed text-muted/70">
+              {t("detail.galleryEmpty")}
+            </p>
+          )}
+        </section>
 
         {/* Coordinates */}
         <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-line/80 bg-white/60 px-3.5 py-2.5">

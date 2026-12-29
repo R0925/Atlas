@@ -4,6 +4,7 @@ import { MongoClient } from "mongodb";
 import { serve } from "@hono/node-server";
 import { createAtlasAuth } from "./auth.js";
 import { createApp } from "./app.js";
+import { MongoPlaceImageRepository } from "./images.js";
 import { MongoPlaceRepository } from "./repository.js";
 
 /*
@@ -45,7 +46,8 @@ try {
   });
   await places.ensureIndexes();
   const auth = createAtlasAuth({ client, db, places });
-  const app = createApp(places, { auth });
+  const images = new MongoPlaceImageRepository(db);
+  const app = createApp(places, { auth, images });
   const server = serve({ fetch: app.fetch, port }, (info) => {
     console.log(`Atlas API listening on http://localhost:${info.port}`);
     console.log(`Connected to MongoDB database "${db.databaseName}" at ${mongoUri.replace(/:\/\/[^@/]+@/, "://[redacted]@")}`);

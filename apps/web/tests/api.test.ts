@@ -5,8 +5,12 @@ import {
   createPlace,
   deletePlace,
   fetchPlaces,
+  fetchPlaceImages,
   fetchStats,
   geocodePlaces,
+  placeImageUrl,
+  uploadPlaceImage,
+  deletePlaceImage,
   updatePlace,
 } from "../lib/api";
 
@@ -103,6 +107,49 @@ describe("Atlas API client", () => {
 
     await expect(deletePlace("plc_test")).resolves.toBeUndefined();
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("DELETE");
+  });
+
+  it("lists gallery images and builds authenticated same-origin image URLs", async () => {
+    const image = {
+      id: "photo-1",
+      name: "sunset.jpg",
+      contentType: "image/jpeg",
+      size: 1024,
+      uploadedAt: "2026-06-01T12:00:00.000Z",
+    };
+    const fetchMock = mockFetch(async () => jsonResponse({ data: [image] }));
+
+    await expect(fetchPlaceImages("place/one")).resolves.toEqual([image]);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/backend/api/places/place%2Fone/images");
+    expect(placeImageUrl("place/one", image.id)).toBe("/backend/api/places/place%2Fone/images/photo-1");
+  });
+
+  it("uploads a photo as multipart form data without setting the boundary header manually", async () => {
+    const image = {
+      id: "photo-1",
+      name: "sunset.jpg",
+      contentType: "image/jpeg",
+      size: 4,
+      uploadedAt: "2026-06-01T12:00:00.000Z",
+    };
+    const fetchMock = mockFetch(async () => jsonResponse({ data: image }, 201));
+    const photo = new File([new Uint8Array([1, 2, 3, 4])], image.name, { type: image.contentType });
+
+    await expect(uploadPlaceImage("place-1", photo)).resolves.toEqual(image);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/backend/api/places/place-1/images");
+    expect(init?.method).toBe("POST");
+    expect(init?.credentials).toBe("include");
+    expect(init?.headers).not.toHaveProperty("Content-Type");
+    expect(init?.body).toBeInstanceOf(FormData);
+  });
+
+  it("deletes a gallery image", async () => {
+    const fetchMock = mockFetch(async () => new Response(null, { status: 204 }));
+
+    await expect(deletePlaceImage("place-1", "photo-1")).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/backend/api/places/place-1/images/photo-1");
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "DELETE", credentials: "include" });
   });
 
   it("geocodes with an encoded query and forwards the abort signal", async () => {

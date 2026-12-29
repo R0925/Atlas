@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GeocodeResult, Place, PlaceInput, PlaceListResponse, PlaceStats } from "@atlas/shared";
+import type { PlaceImage, PlaceImageRepository } from "../src/images.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { PlaceStore } from "../src/store.js";
@@ -20,13 +21,18 @@ const sampleInput: PlaceInput = {
 };
 
 function makeApp(
-  options: { seed?: boolean; geocode?: (query: string, language: string) => Promise<GeocodeResult[]> } = {},
+  options: {
+    seed?: boolean;
+    geocode?: (query: string, language: string) => Promise<GeocodeResult[]>;
+    images?: PlaceImageRepository;
+  } = {},
 ) {
   const store = new PlaceStore({ filePath: null, seed: options.seed ?? true, now: fixedNow });
   return {
     app: createApp(store, {
       enableLogger: false,
       geocode: options.geocode,
+      images: options.images,
       getSession: async () => ({ user: { id: "test-user" } }),
     }),
     store,
@@ -336,6 +342,82 @@ describe("GET /api/geocode", () => {
     const failure = await app.request("/api/geocode?q=Kyoto");
     expect(failure.status).toBe(502);
     expect(((await failure.json()) as { error: { code: string } }).error.code).toBe("GEOCODING_UNAVAILABLE");
+  });
+});
+
+describe("place photo gallery routes", () => {
+  it("lists, uploads, reads and deletes photos for an owned place", async () => {
+    const image: PlaceImage = {
+      id: "66a000000000000000000001",
+      name: "sunset.png",
+      contentType: "image/png",
+      size: 4,
+      uploadedAt: fixedNow().toISOString(),
+    };
+    const bytes = Buffer.from([137, 80, 78, 71]);
+    const calls: string[] = [];
+    const images: PlaceImageRepository = {
+      async count() { return 0; },
+      async list(userId, placeId) { calls.push(`list:${userId}:${placeId}`); return [image]; },
+      async upload(userId, placeId, name, contentType, data) {
+        calls.push(`upload:${userId}:${placeId}:${name}:${contentType}:${data.length}`);
+        return image;
+      },
+      async read(userId, placeId, imageId) {
+        calls.push(`read:${userId}:${placeId}:${imageId}`);
+        return { image, data: bytes };
+      },
+      async remove(userId, placeId, imageId) {
+        calls.push(`remove:${userId}:${placeId}:${imageId}`);
+        return true;
+      },
+      async removeForPlace() {},
+    };
+    const { app, store } = makeApp({ images });
+    const place = store.list()[0]!;
+
+    const listed = await app.request(`/api/places/${place.id}/images`);
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toMatchObject({ data: [image], meta: { max: 24 } });
+
+    const form = new FormData();
+    form.append("file", new File([bytes], image.name, { type: image.contentType }));
+    const uploaded = await app.request(`/api/places/${place.id}/images`, { method: "POST", body: form });
+    expect(uploaded.status).toBe(201);
+    expect((await uploaded.json()).data).toEqual(image);
+
+    const read = await app.request(`/api/places/${place.id}/images/${image.id}`);
+    expect(read.status).toBe(200);
+    expect(read.headers.get("content-type")).toBe(image.contentType);
+    expect(Buffer.from(await read.arrayBuffer())).toEqual(bytes);
+
+    const removed = await app.request(`/api/places/${place.id}/images/${image.id}`, { method: "DELETE" });
+    expect(removed.status).toBe(204);
+    expect(calls).toEqual([
+      `list:test-user:${place.id}`,
+      `upload:test-user:${place.id}:${image.name}:${image.contentType}:${bytes.length}`,
+      `read:test-user:${place.id}:${image.id}`,
+      `remove:test-user:${place.id}:${image.id}`,
+    ]);
+  });
+
+  it("rejects unsupported image types", async () => {
+    const images: PlaceImageRepository = {
+      async count() { return 0; },
+      async list() { return []; },
+      async upload() { throw new Error("must not upload"); },
+      async read() { return null; },
+      async remove() { return false; },
+      async removeForPlace() {},
+    };
+    const { app, store } = makeApp({ images });
+    const place = store.list()[0]!;
+    const form = new FormData();
+    form.append("file", new File(["<svg></svg>"], "vector.svg", { type: "image/svg+xml" }));
+
+    const response = await app.request(`/api/places/${place.id}/images`, { method: "POST", body: form });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: { code: "IMAGE_TYPE_UNSUPPORTED" } });
   });
 });
 

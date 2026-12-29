@@ -15,6 +15,7 @@ import type { AtlasAuth } from "./auth.js";
 import { ApiError, parseWithSchema } from "./errors.js";
 import { geocodePlaces, type GeocoderOptions } from "./geocode.js";
 import type { PlaceRepository, UserPlaceStore } from "./repository.js";
+import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGES_PER_PLACE, type PlaceImageRepository } from "./images.js";
 
 interface AppVariables {
   userId: string;
@@ -25,6 +26,7 @@ export interface AppOptions {
   allowedOrigins?: string[];
   auth?: AtlasAuth;
   getSession?: (headers: Headers) => Promise<{ user: { id: string } } | null>;
+  images?: PlaceImageRepository;
   geocode?: (query: string, language: string) => Promise<GeocodeResult[]>;
   enableLogger?: boolean;
   geocodeOptions?: GeocoderOptions;
@@ -112,6 +114,10 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
           "GET /api/places/:id (requires an account)",
           "PATCH /api/places/:id (requires an account)",
           "DELETE /api/places/:id (requires an account)",
+          "GET /api/places/:id/images (requires an account)",
+          "POST /api/places/:id/images (requires an account)",
+          "GET /api/places/:id/images/:imageId (requires an account)",
+          "DELETE /api/places/:id/images/:imageId (requires an account)",
           "GET /api/stats (requires an account)",
           "GET /api/geocode?q=&lang=en|fa",
         ],
@@ -143,6 +149,73 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
     return c.json({ data: place }, 201);
   });
 
+  app.get("/api/places/:id/images", async (c) => {
+    const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
+    if (!options.images) throw new ApiError(503, "IMAGE_STORAGE_UNAVAILABLE", "Photo storage is not configured.");
+    const data = await options.images.list(c.get("userId"), place.id);
+    return c.json({ data, meta: { max: MAX_IMAGES_PER_PLACE } });
+  });
+
+  app.post("/api/places/:id/images", async (c) => {
+    const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
+    if (!options.images) throw new ApiError(503, "IMAGE_STORAGE_UNAVAILABLE", "Photo storage is not configured.");
+
+    const contentLength = Number(c.req.header("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_BYTES + 64 * 1024) {
+      throw new ApiError(413, "IMAGE_TOO_LARGE", "Each photo must be 8 MB or smaller.");
+    }
+
+    let form: FormData;
+    try {
+      form = await c.req.formData();
+    } catch {
+      throw new ApiError(400, "INVALID_IMAGE_UPLOAD", "Choose an image file to upload.");
+    }
+
+    const file = form.get("file");
+    if (!file || typeof file === "string" || file.size === 0) {
+      throw new ApiError(422, "IMAGE_REQUIRED", "Choose an image file to upload.");
+    }
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      throw new ApiError(422, "IMAGE_TYPE_UNSUPPORTED", "Use a JPEG, PNG, GIF, WebP or AVIF image.");
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      throw new ApiError(413, "IMAGE_TOO_LARGE", "Each photo must be 8 MB or smaller.");
+    }
+
+    const userId = c.get("userId");
+    if ((await options.images.count(userId, place.id)) >= MAX_IMAGES_PER_PLACE) {
+      throw new ApiError(409, "IMAGE_LIMIT_REACHED", `A place can have at most ${MAX_IMAGES_PER_PLACE} photos.`);
+    }
+
+    const data = Buffer.from(await file.arrayBuffer());
+    const image = await options.images.upload(userId, place.id, file.name, file.type, data);
+    return c.json({ data: image }, 201);
+  });
+
+  app.get("/api/places/:id/images/:imageId", async (c) => {
+    const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
+    if (!options.images) throw new ApiError(503, "IMAGE_STORAGE_UNAVAILABLE", "Photo storage is not configured.");
+    const image = await options.images.read(c.get("userId"), place.id, c.req.param("imageId"));
+    if (!image) throw new ApiError(404, "IMAGE_NOT_FOUND", "We couldn't find that photo.");
+    return c.body(new Uint8Array(image.data), 200, {
+      "Content-Type": image.image.contentType,
+      "Content-Length": String(image.image.size),
+      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(image.image.name)}`,
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    });
+  });
+
+  app.delete("/api/places/:id/images/:imageId", async (c) => {
+    const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
+    if (!options.images) throw new ApiError(503, "IMAGE_STORAGE_UNAVAILABLE", "Photo storage is not configured.");
+    const removed = await options.images.remove(c.get("userId"), place.id, c.req.param("imageId"));
+    if (!removed) throw new ApiError(404, "IMAGE_NOT_FOUND", "We couldn't find that photo.");
+    return c.body(null, 204);
+  });
+
   app.get("/api/places/:id", async (c) => {
     const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
     return c.json({ data: place });
@@ -158,8 +231,15 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
   });
 
   app.delete("/api/places/:id", async (c) => {
-    const removed = await c.get("userPlaces").remove(requireId(c));
+    const id = requireId(c);
+    const removed = await c.get("userPlaces").remove(id);
     if (!removed) throw new ApiError(404, "PLACE_NOT_FOUND", "We couldn't find that place. It may have been removed.");
+    try {
+      await options.images?.removeForPlace(c.get("userId"), id);
+    } catch (error) {
+      // Preserve the successful place deletion; an orphaned photo is not visible without its place.
+      console.error("[images] Could not clean up photos for deleted place:", error);
+    }
     return c.body(null, 204);
   });
 
