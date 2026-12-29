@@ -10,6 +10,10 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+export interface AuthProviders {
+  google: boolean;
+}
+
 export class AuthRequestError extends Error {
   constructor(
     message: string,
@@ -73,4 +77,19 @@ export async function signUpWithEmail(name: string, email: string, password: str
 
 export async function signOut(): Promise<void> {
   await authRequest<unknown>("/sign-out", "POST", {});
+}
+
+export async function getAuthProviders(): Promise<AuthProviders> {
+  return authRequest<AuthProviders>("/providers", "GET");
+}
+
+export async function getGoogleSignInUrl(callbackURL: string): Promise<string> {
+  const response = await authRequest<{ url?: string }>("/sign-in/social", "POST", {
+    provider: "google",
+    callbackURL,
+    errorCallbackURL: callbackURL,
+    newUserCallbackURL: callbackURL,
+  });
+  if (!response.url) throw new AuthRequestError("GOOGLE_URL_MISSING", "UNKNOWN_ERROR", 500);
+  return response.url;
 }

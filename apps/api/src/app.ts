@@ -26,6 +26,7 @@ export interface AppOptions {
   allowedOrigins?: string[];
   auth?: AtlasAuth;
   getSession?: (headers: Headers) => Promise<{ user: { id: string } } | null>;
+  googleAuthEnabled?: boolean;
   images?: PlaceImageRepository;
   geocode?: (query: string, language: string) => Promise<GeocodeResult[]>;
   enableLogger?: boolean;
@@ -91,6 +92,8 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
     return next();
   });
 
+  app.get("/api/auth/providers", (c) => c.json({ google: options.googleAuthEnabled ?? false }));
+
   app.on(["GET", "POST"], "/api/auth/*", (c) => {
     if (!options.auth) throw new ApiError(503, "AUTH_UNAVAILABLE", "Account service is not configured.");
     return options.auth.handler(c.req.raw);
@@ -107,6 +110,8 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
           "GET /health",
           "POST /api/auth/sign-up/email",
           "POST /api/auth/sign-in/email",
+          "POST /api/auth/sign-in/social",
+          "GET /api/auth/providers",
           "GET /api/auth/get-session",
           "POST /api/auth/sign-out",
           "GET /api/places (requires an account)",

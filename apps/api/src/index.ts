@@ -47,7 +47,8 @@ try {
   await places.ensureIndexes();
   const auth = createAtlasAuth({ client, db, places });
   const images = new MongoPlaceImageRepository(db);
-  const app = createApp(places, { auth, images });
+  const googleAuthEnabled = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
+  const app = createApp(places, { auth, googleAuthEnabled, images });
   const server = serve({ fetch: app.fetch, port }, (info) => {
     console.log(`Atlas API listening on http://localhost:${info.port}`);
     console.log(`Connected to MongoDB database "${db.databaseName}" at ${mongoUri.replace(/:\/\/[^@/]+@/, "://[redacted]@")}`);

@@ -19,6 +19,8 @@ export function createAtlasAuth({ client, db, places }: AtlasAuthOptions) {
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
+  const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 
   return betterAuth({
     appName: "Atlas",
@@ -31,6 +33,9 @@ export function createAtlasAuth({ client, db, places }: AtlasAuthOptions) {
       minPasswordLength: 8,
       maxPasswordLength: 128,
     },
+    ...(googleClientId && googleClientSecret
+      ? { socialProviders: { google: { clientId: googleClientId, clientSecret: googleClientSecret } } }
+      : {}),
     advanced: {
       useSecureCookies: process.env.NODE_ENV === "production",
     },

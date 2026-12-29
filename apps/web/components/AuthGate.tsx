@@ -1,8 +1,17 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, LoaderCircle, LockKeyhole, Mail, UserRound } from "lucide-react";
-import { AuthRequestError, getAuthSession, signInWithEmail, signOut, signUpWithEmail, type AuthSession } from "@/lib/auth";
+import { ArrowRight, BookOpen, LoaderCircle, LockKeyhole, Mail, MapPin, ShieldCheck, Star, UserRound } from "lucide-react";
+import {
+  AuthRequestError,
+  getAuthProviders,
+  getAuthSession,
+  getGoogleSignInUrl,
+  signInWithEmail,
+  signOut,
+  signUpWithEmail,
+  type AuthSession,
+} from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/client";
 import type { DictionaryKey } from "@/lib/i18n/dictionaries";
 import { BrandMark } from "./BrandMark";
@@ -21,16 +30,29 @@ function authErrorKey(error: unknown): DictionaryKey {
   return "auth.errorGeneric";
 }
 
+function GoogleMark() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 48 48" className="h-[18px] w-[18px] shrink-0">
+      <path fill="#FFC107" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z" />
+      <path fill="#FF3D00" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z" />
+      <path fill="#4CAF50" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.3H5.8a20 20 0 0 0 0 17.8l6.8-5.3Z" />
+      <path fill="#1976D2" d="M24 12c3 0 5.7 1 7.8 3.1l5.8-5.8A19.4 19.4 0 0 0 24 4 20 20 0 0 0 5.8 15.1l6.8 5.3C14.2 15.6 18.7 12 24 12Z" />
+    </svg>
+  );
+}
+
 export function AuthGate() {
   const { t } = useI18n();
   const [session, setSession] = useState<AuthSession | null>(null);
   const [checking, setChecking] = useState(true);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [mode, setMode] = useState<AuthMode>("sign-in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<DictionaryKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,6 +65,13 @@ export function AuthGate() {
       })
       .finally(() => {
         if (!cancelled) setChecking(false);
+      });
+    getAuthProviders()
+      .then((providers) => {
+        if (!cancelled) setGoogleEnabled(providers.google);
+      })
+      .catch(() => {
+        if (!cancelled) setGoogleEnabled(false);
       });
     return () => {
       cancelled = true;
@@ -65,6 +94,18 @@ export function AuthGate() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    setError(null);
+    setGooglePending(true);
+    try {
+      const url = await getGoogleSignInUrl(window.location.href);
+      window.location.assign(url);
+    } catch (requestError) {
+      setError(authErrorKey(requestError));
+      setGooglePending(false);
+    }
+  }
+
   async function handleSignOut(): Promise<boolean> {
     try {
       await signOut();
@@ -82,125 +123,203 @@ export function AuthGate() {
   }
 
   return (
-    <main className="relative flex min-h-dvh items-center justify-center overflow-y-auto bg-paper px-4 py-16">
-      <div className="absolute end-4 top-4 z-10">
+    <main className="relative min-h-dvh overflow-hidden bg-[#F3EEE4] px-4 pb-8 pt-20 sm:px-6 lg:flex lg:items-center lg:py-8">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_8%_0%,rgba(255,255,255,0.82),transparent_38%),radial-gradient(ellipse_at_100%_100%,rgba(226,99,74,0.08),transparent_34%)]" />
+      <div className="absolute end-4 top-4 z-20 sm:end-6 sm:top-6">
         <LanguageSwitcher />
       </div>
-      <section className="w-full max-w-[440px] rounded-[28px] border border-line/80 bg-cream p-6 shadow-[0_28px_70px_-30px_rgba(28,42,36,0.35)] sm:p-9">
-        <div className="mb-7 flex items-center gap-3">
-          <BrandMark className="h-12 w-12" />
-          <div>
-            <h1 className="font-display text-[31px] font-semibold leading-none tracking-[-0.025em] text-ink">
-              Atlas<span className="text-coral">.</span>
-            </h1>
-            <p className="mt-1.5 text-[12.5px] font-medium text-muted">{t("sidebar.tagline")}</p>
-          </div>
-        </div>
 
-        {checking ? (
-          <div className="flex min-h-48 items-center justify-center gap-3 text-muted" role="status">
-            <LoaderCircle className="h-5 w-5 animate-spin text-forest" />
-            <span className="text-[13px] font-semibold">{t("auth.checking")}</span>
-          </div>
-        ) : (
-          <>
-            <div className="mb-6">
-              <p className="atlas-label">{t("auth.eyebrow")}</p>
-              <h2 className="mt-1 font-display text-[26px] font-semibold leading-tight text-ink">
-                {t(mode === "sign-in" ? "auth.signInTitle" : "auth.signUpTitle")}
-              </h2>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted">
-                {t(mode === "sign-in" ? "auth.signInBody" : "auth.signUpBody")}
+      <div className="relative mx-auto grid w-full max-w-[1180px] grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(400px,0.9fr)] lg:gap-12 xl:gap-20">
+        <section className="relative hidden min-h-[680px] flex-col overflow-hidden rounded-[34px] bg-[#183A2F] p-10 text-cream shadow-[0_35px_90px_-40px_rgba(16,39,31,0.55)] lg:flex xl:p-14">
+          <div className="pointer-events-none absolute -end-28 -top-28 h-[430px] w-[430px] rounded-full border border-white/[0.08]" />
+          <div className="pointer-events-none absolute -end-12 -top-12 h-[300px] w-[300px] rounded-full border border-white/[0.1]" />
+          <div className="pointer-events-none absolute end-10 top-16 h-36 w-36 rounded-full bg-[#D9B36B]/[0.08] blur-3xl" />
+
+          <div className="relative flex items-center gap-3">
+            <BrandMark className="h-12 w-12 rounded-[16px]" />
+            <div>
+              <p className="font-display text-[27px] font-semibold leading-none tracking-[-0.025em]">
+                Atlas<span className="text-[#E98770]">.</span>
               </p>
+              <p className="mt-1 text-[11px] font-medium text-cream/55">{t("sidebar.tagline")}</p>
             </div>
+          </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === "sign-up" ? (
+          <div className="relative mt-20 max-w-[540px]">
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#D9B36B]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D9B36B]" />
+              {t("auth.eyebrow")}
+            </p>
+            <h1 className="mt-5 font-display text-[48px] font-semibold leading-[1.04] tracking-[-0.035em] xl:text-[56px]">
+              {t("auth.heroTitle")}
+            </h1>
+            <p className="mt-5 max-w-[430px] text-[14px] leading-[1.85] text-cream/65">{t("auth.heroBody")}</p>
+          </div>
+
+          <div className="relative mt-10 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.045] px-3.5 py-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#D9B36B]/10 text-[#D9B36B]"><MapPin className="h-4 w-4" /></span>
+              <span className="text-[11px] font-semibold leading-snug text-cream/80">{t("auth.featurePlaces")}</span>
+            </div>
+            <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.045] px-3.5 py-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E98770]/10 text-[#E98770]"><BookOpen className="h-4 w-4" /></span>
+              <span className="text-[11px] font-semibold leading-snug text-cream/80">{t("auth.featureMemories")}</span>
+            </div>
+            <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.045] px-3.5 py-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#91C6A7]/10 text-[#91C6A7]"><ShieldCheck className="h-4 w-4" /></span>
+              <span className="text-[11px] font-semibold leading-snug text-cream/80">{t("auth.featurePrivate")}</span>
+            </div>
+          </div>
+
+          <div className="relative mt-auto overflow-hidden rounded-[26px] border border-white/10 bg-[#21483B] p-5">
+            <div className="absolute inset-0 opacity-35 [background-image:linear-gradient(rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:28px_28px]" />
+            <svg aria-hidden="true" viewBox="0 0 540 170" className="absolute inset-0 h-full w-full text-[#D9B36B]/45">
+              <path d="M32 120C112 95 122 39 205 49s87 67 156 39 89-58 147-45" fill="none" stroke="currentColor" strokeDasharray="5 8" strokeWidth="2" />
+            </svg>
+            <div className="relative flex h-[126px] items-center justify-between px-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#183A2F] text-[#E98770] shadow-lg"><MapPin className="h-5 w-5" /></span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#183A2F] text-[#D9B36B] shadow-lg"><Star className="h-5 w-5" /></span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#183A2F] text-[#91C6A7] shadow-lg"><MapPin className="h-5 w-5" /></span>
+            </div>
+            <p className="relative px-3 pb-1 text-[11px] font-medium text-cream/50">{t("auth.heroFootnote")}</p>
+          </div>
+        </section>
+
+        <section className="mx-auto w-full max-w-[460px] rounded-[30px] border border-white/80 bg-[#FCFAF6] p-6 shadow-[0_32px_80px_-40px_rgba(28,42,36,0.32)] sm:p-9 lg:mx-0 lg:justify-self-end">
+          <div className="mb-7 flex items-center gap-3 lg:hidden">
+            <BrandMark className="h-11 w-11 rounded-[14px]" />
+            <div>
+              <p className="font-display text-[27px] font-semibold leading-none tracking-[-0.025em] text-ink">
+                Atlas<span className="text-coral">.</span>
+              </p>
+              <p className="mt-1.5 text-[11.5px] font-medium text-muted">{t("sidebar.tagline")}</p>
+            </div>
+          </div>
+
+          {checking ? (
+            <div className="flex min-h-[420px] items-center justify-center gap-3 text-muted" role="status">
+              <LoaderCircle className="h-5 w-5 animate-spin text-forest" />
+              <span className="text-[13px] font-semibold">{t("auth.checking")}</span>
+            </div>
+          ) : (
+            <>
+              <div className="mb-6">
+                <p className="atlas-label">{t("auth.formEyebrow")}</p>
+                <h2 className="mt-1 font-display text-[29px] font-semibold leading-tight tracking-[-0.025em] text-ink">
+                  {t(mode === "sign-in" ? "auth.signInTitle" : "auth.signUpTitle")}
+                </h2>
+                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+                  {t(mode === "sign-in" ? "auth.signInBody" : "auth.signUpBody")}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleGoogleSignIn()}
+                disabled={!googleEnabled || googlePending || submitting}
+                title={!googleEnabled ? t("auth.googleSetupNeeded") : undefined}
+                className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-2xl border border-line bg-white px-4 text-[12.5px] font-extrabold text-ink shadow-[0_5px_15px_-12px_rgba(28,42,36,0.55)] transition-colors hover:border-line-strong hover:bg-paper/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35 disabled:cursor-not-allowed disabled:opacity-55"
+              >
+                {googlePending ? <LoaderCircle className="h-[18px] w-[18px] animate-spin" /> : <GoogleMark />}
+                {t(googlePending ? "auth.googleWorking" : "auth.continueWithGoogle")}
+              </button>
+              {!googleEnabled ? (
+                <p className="mt-2 text-center text-[10px] leading-relaxed text-muted/75">{t("auth.googleSetupNeeded")}</p>
+              ) : null}
+              <div className="my-5 flex items-center gap-3" aria-hidden="true">
+                <span className="h-px flex-1 bg-line" />
+                <span className="text-[9px] font-extrabold uppercase tracking-[0.15em] text-muted/65">{t("auth.orEmail")}</span>
+                <span className="h-px flex-1 bg-line" />
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {mode === "sign-up" ? (
+                  <label className="block">
+                    <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.name")}</span>
+                    <span className="relative block">
+                      <UserRound className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
+                      <input
+                        autoComplete="name"
+                        required
+                        maxLength={80}
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        placeholder={t("auth.namePlaceholder")}
+                        className="h-12 w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[14px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                      />
+                    </span>
+                  </label>
+                ) : null}
+
                 <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.name")}</span>
+                  <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.email")}</span>
                   <span className="relative block">
-                    <UserRound className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
+                    <Mail className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
                     <input
-                      autoComplete="name"
+                      autoComplete="email"
                       required
-                      maxLength={80}
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      placeholder={t("auth.namePlaceholder")}
+                      type="email"
+                      maxLength={254}
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder={t("auth.emailPlaceholder")}
                       className="h-12 w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[14px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
                     />
                   </span>
                 </label>
-              ) : null}
 
-              <label className="block">
-                <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.email")}</span>
-                <span className="relative block">
-                  <Mail className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
-                  <input
-                    autoComplete="email"
-                    required
-                    type="email"
-                    maxLength={254}
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder={t("auth.emailPlaceholder")}
-                    className="h-12 w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[14px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
-                  />
-                </span>
-              </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.password")}</span>
+                  <span className="relative block">
+                    <LockKeyhole className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
+                    <input
+                      autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+                      required
+                      type="password"
+                      minLength={mode === "sign-up" ? 8 : undefined}
+                      maxLength={128}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder={t(mode === "sign-up" ? "auth.passwordHint" : "auth.passwordPlaceholder")}
+                      className="h-12 w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[14px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                    />
+                  </span>
+                </label>
 
-              <label className="block">
-                <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.password")}</span>
-                <span className="relative block">
-                  <LockKeyhole className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
-                  <input
-                    autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
-                    required
-                    type="password"
-                    minLength={mode === "sign-up" ? 8 : undefined}
-                    maxLength={128}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder={t(mode === "sign-up" ? "auth.passwordHint" : "auth.passwordPlaceholder")}
-                    className="h-12 w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[14px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
-                  />
-                </span>
-              </label>
+                {error ? (
+                  <p className="rounded-xl border border-coral/25 bg-coral/10 px-3.5 py-3 text-[12.5px] font-semibold leading-relaxed text-[#9F4031]" role="alert">
+                    {t(error)}
+                  </p>
+                ) : null}
 
-              {error ? (
-                <p className="rounded-xl border border-coral/25 bg-coral/10 px-3.5 py-3 text-[12.5px] font-semibold leading-relaxed text-[#9F4031]" role="alert">
-                  {t(error)}
-                </p>
-              ) : null}
+                <button
+                  type="submit"
+                  disabled={submitting || googlePending}
+                  className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 text-[13px] font-bold text-cream shadow-[0_12px_28px_-18px_rgba(28,42,36,0.7)] transition-colors hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4 rtl:rotate-180" />}
+                  {t(submitting ? "auth.working" : mode === "sign-in" ? "auth.signIn" : "auth.createAccount")}
+                </button>
+              </form>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 text-[13px] font-bold text-cream shadow-[0_12px_28px_-18px_rgba(28,42,36,0.7)] transition-colors hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60"
-              >
-                {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4 rtl:rotate-180" />}
-                {t(submitting ? "auth.working" : mode === "sign-in" ? "auth.signIn" : "auth.createAccount")}
-              </button>
-            </form>
-
-            <div className="mt-6 border-t border-line pt-5 text-center text-[12.5px] text-muted">
-              <span>{t(mode === "sign-in" ? "auth.noAccount" : "auth.hasAccount")}</span>{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode(mode === "sign-in" ? "sign-up" : "sign-in");
-                  setError(null);
-                }}
-                className="font-extrabold text-forest underline decoration-forest/25 underline-offset-4 hover:text-forest-dark"
-              >
-                {t(mode === "sign-in" ? "auth.switchToSignUp" : "auth.switchToSignIn")}
-              </button>
-            </div>
-            <p className="mt-5 text-center text-[10.5px] leading-relaxed text-muted/75">{t("auth.privacyNote")}</p>
-          </>
-        )}
-      </section>
+              <div className="mt-6 border-t border-line pt-5 text-center text-[12px] text-muted">
+                <span>{t(mode === "sign-in" ? "auth.noAccount" : "auth.hasAccount")}</span>{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode(mode === "sign-in" ? "sign-up" : "sign-in");
+                    setError(null);
+                  }}
+                  className="font-extrabold text-forest underline decoration-forest/25 underline-offset-4 hover:text-forest-dark"
+                >
+                  {t(mode === "sign-in" ? "auth.switchToSignUp" : "auth.switchToSignIn")}
+                </button>
+              </div>
+              <p className="mt-5 text-center text-[10.5px] leading-relaxed text-muted/75">{t("auth.privacyNote")}</p>
+            </>
+          )}
+        </section>
+      </div>
     </main>
   );
 }

@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AuthRequestError, getAuthSession, signInWithEmail, signOut, signUpWithEmail } from "../lib/auth";
+import {
+  AuthRequestError,
+  getAuthProviders,
+  getAuthSession,
+  getGoogleSignInUrl,
+  signInWithEmail,
+  signOut,
+  signUpWithEmail,
+} from "../lib/auth";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -57,6 +65,25 @@ describe("Atlas account API client", () => {
       name: "AuthRequestError",
       code: "INVALID_EMAIL_OR_PASSWORD",
       status: 401,
+    });
+  });
+
+  it("checks if Google OAuth is configured", async () => {
+    const fetchMock = mockFetch(jsonResponse({ google: true }));
+    await expect(getAuthProviders()).resolves.toEqual({ google: true });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/backend/api/auth/providers");
+  });
+
+  it("starts Google OAuth with a localized callback URL", async () => {
+    const fetchMock = mockFetch(jsonResponse({ url: "https://accounts.google.com/o/oauth2/v2/auth?state=test" }));
+    const callbackURL = "http://localhost:3000/fa";
+    await expect(getGoogleSignInUrl(callbackURL)).resolves.toContain("accounts.google.com");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/backend/api/auth/sign-in/social");
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      provider: "google",
+      callbackURL,
+      errorCallbackURL: callbackURL,
+      newUserCallbackURL: callbackURL,
     });
   });
 

@@ -56,6 +56,14 @@ afterEach(() => {
 });
 
 describe("service routes", () => {
+  it("reports enabled sign-in providers without exposing OAuth credentials", async () => {
+    const store = new PlaceStore({ filePath: null, seed: false, now: fixedNow });
+    const app = createApp(store, { enableLogger: false, googleAuthEnabled: true });
+    const response = await app.request("/api/auth/providers");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ google: true });
+  });
+
   it("requires a session to access private journals", async () => {
     const store = new PlaceStore({ filePath: null, seed: true, now: fixedNow });
     const app = createApp(store, { enableLogger: false, getSession: async () => null });

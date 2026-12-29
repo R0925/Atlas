@@ -11,7 +11,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 - **Full journal workflow** — switch status (Dreaming / Planning / Visited), set a 1–5 star rating (cleared automatically when a place is not visited), write up to 2,000 characters of notes, attach up to 24 photos per place in a gallery, edit anything, and delete with a confirmation step.
 - **Find and filter** — free-text search across names, countries, and notes, status segments with counts, category chips, and a combined empty state with a “clear filters” shortcut.
 - **Stats at a glance** — total places, countries, visited count, and average rating.
-- **Private accounts** — sign up and sign in with a name, email, and password. Better Auth stores password hashes and sessions in MongoDB; every place API request is scoped to the signed-in user, and logged-out visitors never receive journal data.
+- **Private accounts** — sign up and sign in with a name, email, and password, or use Google when OAuth credentials are configured. Better Auth stores password hashes and sessions in MongoDB; every place API request is scoped to the signed-in user, and logged-out visitors never receive journal data.
 - **Works on phones and desktops** — on small screens the map goes full-bleed and the sidebar becomes a draggable bottom-sheet drawer with three snap points (peek, mid, expanded). Drag the handle, tap it, or use the keyboard to uncover more of the map or more of the list; the detail view becomes a sheet as well.
 - **English and Persian, with full RTL** — every route lives under `/en` or `/fa`, and a language pill in the top bar switches between them. Persian mirrors the whole layout (sidebar, map tools, detail sheet, modal, toasts), uses Persian digits, the Solar Hijri calendar for dates, and sends `lang=fa` to destination search so suggestions come back in Persian. The choice is remembered in a cookie; visiting `/` redirects to the preferred language (cookie first, then `Accept-Language`, default English).
 - **MongoDB-backed private journals** — new accounts start empty. The first account receives the existing `apps/api/data/places.json` places (including your additions); the importer reads that file without changing or deleting it.
@@ -130,6 +130,7 @@ Copy `.env.example` to `.env` at the repo root to configure MongoDB and authenti
 | `BETTER_AUTH_URL` | API | `http://localhost:4000` | Optional external auth API URL, e.g. behind a reverse proxy |
 | `DATA_FILE` | API | `./data/places.json` | Legacy import source; relative paths resolve from `apps/api`; read only, imported for the first account only |
 | `WEB_ORIGIN` | API | `http://localhost:3000` | Comma-separated trusted browser origins for Better Auth and direct CORS calls |
+| `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` | API | unset | Optional Google OAuth credentials. Set both to show the Google sign-in button; authorize `{BETTER_AUTH_URL}/api/auth/callback/google` in Google Cloud |
 | `API_URL` | Web (rewrite) | `http://localhost:4000` | Upstream API for `/backend/*`; baked into the build for production |
 | `NEXT_PUBLIC_API_BASE` | Web (browser) | `/backend` | Same-origin base URL for browser API/auth calls; set in `apps/web/.env.local` only if not using the proxy |
 
@@ -156,7 +157,8 @@ Base URL `http://localhost:4000` (or `http://localhost:3000/backend` through the
 | `GET /` | Service name and endpoint list |
 | `GET /health` | `{ status: "ok", uptime }` |
 | `POST /api/auth/sign-up/email` | Create an account with name, email and password; starts a session |
-| `POST /api/auth/sign-in/email` · `GET /api/auth/get-session` · `POST /api/auth/sign-out` | Manage the Better Auth email/password session |
+| `POST /api/auth/sign-in/email` · `POST /api/auth/sign-in/social` · `GET /api/auth/get-session` · `POST /api/auth/sign-out` | Manage Better Auth email/password and optional Google sessions |
+| `GET /api/auth/providers` | Public list of enabled sign-in providers (no credentials returned) |
 | `GET /api/places` | **Requires a session.** List only the signed-in user's places. Optional query params: `q`, `category`, `status`, `country` |
 | `POST /api/places` · `GET /api/places/:id` · `PATCH /api/places/:id` · `DELETE /api/places/:id` | **Requires a session.** Create/read/update/delete places belonging to the signed-in user |
 | `GET /api/places/:id/images` · `POST /api/places/:id/images` · `GET/DELETE /api/places/:id/images/:imageId` | **Requires a session.** Manage that place's photos; uploads accept JPEG, PNG, GIF, WebP or AVIF, up to 8 MB each and 24 per place |
@@ -203,13 +205,13 @@ pnpm test
 
 - `apps/api/tests/api.test.ts` — tests covering session-required routes, user isolation, photo gallery upload/read/delete, CRUD, validation, filtering, stats, persistence, geocoding, and error envelopes. Tests run against the Hono app in-process with an in-memory store.
 - `apps/api/tests/geocode.test.ts` — 1 test checking that `accept-language` reaches Nominatim and that cache entries are kept separate per language.
-- `apps/web/tests/` — 50 tests, including `auth.test.ts` (session and auth requests), `i18n.test.ts`, `format.test.ts`, `api.test.ts` (including photo multipart requests), and `sheet.test.ts`.
+- `apps/web/tests/` — 52 tests, including `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `format.test.ts`, `api.test.ts` (including photo multipart requests), and `sheet.test.ts`.
 
 Browser flows (sign up, sign in/out, private per-user journals, first-account legacy import, CRUD, filters, pin-drop mode, language switching, desktop/mobile LTR and RTL, and the mobile drawer's drag/tap/scroll behaviour) were verified manually in headless Chrome. Photo upload/list/read/delete and cross-user isolation were verified against MongoDB/GridFS. Password reset and email verification are not enabled because no mail service is configured.
 
 ## Notes and limits
 
-- **Accounts** use email/password with Better Auth, password hashing and expiring database-backed sessions. Email verification and password-reset flows are not enabled until an email delivery service is configured. Use HTTPS and a strong `BETTER_AUTH_SECRET` in production.
+- **Accounts** use Better Auth with password hashing and expiring database-backed sessions; Google OAuth is optional. Configure a Google OAuth Web client and authorize `{BETTER_AUTH_URL}/api/auth/callback/google` (locally: `http://localhost:4000/api/auth/callback/google`). Email verification and password-reset flows are not enabled until an email delivery service is configured. Use HTTPS and a strong `BETTER_AUTH_SECRET` in production.
 - **Map tiles** come from OpenStreetMap’s standard tile servers, which are fine for development and light personal use. Point `TileLayer` in `MapView.tsx` at a commercial provider (Mapbox, MapTiler, Stadia, CARTO, …) before running real traffic.
 - **Geocoding** uses the public Nominatim service through the API, with an in-memory cache of the 100 most recent searches per language. It requires outbound network access; when it is unavailable the app falls back to manual coordinates or dropping a pin. Review [Nominatim’s usage policy](https://operations.osmfoundation.org/policies/nominatim/) for anything beyond personal use.
 - **Languages** are English and Persian. The UI chrome is translated; seeded and user-entered place content (names, countries, notes) is shown as stored. Adding a language means adding a dictionary in `lib/i18n/dictionaries/`, a `LOCALE_META` entry, and (if it is RTL) checking the mirrored utilities.
