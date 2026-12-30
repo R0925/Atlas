@@ -11,6 +11,10 @@ import {
   placeImageUrl,
   uploadPlaceImage,
   deletePlaceImage,
+  deletePlaceVideo,
+  fetchPlaceVideos,
+  placeVideoUrl,
+  uploadPlaceVideo,
   updatePlace,
 } from "../lib/api";
 
@@ -150,6 +154,39 @@ describe("Atlas API client", () => {
     await expect(deletePlaceImage("place-1", "photo-1")).resolves.toBeUndefined();
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/backend/api/places/place-1/images/photo-1");
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "DELETE", credentials: "include" });
+  });
+
+  it("lists, uploads, addresses and deletes gallery videos", async () => {
+    const video = {
+      id: "video-1",
+      name: "sunset.mp4",
+      contentType: "video/mp4",
+      size: 1024,
+      uploadedAt: "2026-06-01T12:00:00.000Z",
+    };
+    const fetchMock = mockFetch(async (url) => {
+      if (url.endsWith("/videos/video-1") && url.startsWith("/backend") && fetchMock.mock.calls.at(-1)?.[1]?.method === "DELETE") {
+        return new Response(null, { status: 204 });
+      }
+      if (fetchMock.mock.calls.at(-1)?.[1]?.method === "POST") return jsonResponse({ data: video }, 201);
+      return jsonResponse({ data: [video] });
+    });
+
+    await expect(fetchPlaceVideos("place/one")).resolves.toEqual([video]);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/backend/api/places/place%2Fone/videos");
+    expect(placeVideoUrl("place/one", video.id)).toBe("/backend/api/places/place%2Fone/videos/video-1");
+
+    const clip = new File([new Uint8Array([1, 2, 3, 4])], video.name, { type: video.contentType });
+    await expect(uploadPlaceVideo("place-1", clip)).resolves.toEqual(video);
+    const [uploadUrl, uploadInit] = fetchMock.mock.calls[1]!;
+    expect(uploadUrl).toBe("/backend/api/places/place-1/videos");
+    expect(uploadInit?.method).toBe("POST");
+    expect(uploadInit?.headers).not.toHaveProperty("Content-Type");
+    expect(uploadInit?.body).toBeInstanceOf(FormData);
+
+    await expect(deletePlaceVideo("place-1", "video-1")).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[2]?.[0]).toBe("/backend/api/places/place-1/videos/video-1");
+    expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({ method: "DELETE", credentials: "include" });
   });
 
   it("geocodes with an encoded query and forwards the abort signal", async () => {

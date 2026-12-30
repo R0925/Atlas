@@ -6,6 +6,7 @@ import { createAtlasAuth } from "./auth.js";
 import { createApp } from "./app.js";
 import { MongoPlaceImageRepository } from "./images.js";
 import { MongoPlaceRepository } from "./repository.js";
+import { MongoPlaceVideoRepository } from "./videos.js";
 
 /*
  * Optional env files, in order of preference: real environment variables, then
@@ -47,8 +48,9 @@ try {
   await places.ensureIndexes();
   const auth = createAtlasAuth({ client, db, places });
   const images = new MongoPlaceImageRepository(db);
+  const videos = new MongoPlaceVideoRepository(db);
   const googleAuthEnabled = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
-  const app = createApp(places, { auth, googleAuthEnabled, images });
+  const app = createApp(places, { auth, googleAuthEnabled, images, videos });
   const server = serve({ fetch: app.fetch, port }, (info) => {
     console.log(`Atlas API listening on http://localhost:${info.port}`);
     console.log(`Connected to MongoDB database "${db.databaseName}" at ${mongoUri.replace(/:\/\/[^@/]+@/, "://[redacted]@")}`);

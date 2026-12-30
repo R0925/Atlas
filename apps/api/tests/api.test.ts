@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GeocodeResult, Place, PlaceInput, PlaceListResponse, PlaceStats } from "@atlas/shared";
 import type { PlaceImage, PlaceImageRepository } from "../src/images.js";
+import type { PlaceVideo, PlaceVideoRepository } from "../src/videos.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { PlaceStore } from "../src/store.js";
@@ -25,6 +26,7 @@ function makeApp(
     seed?: boolean;
     geocode?: (query: string, language: string) => Promise<GeocodeResult[]>;
     images?: PlaceImageRepository;
+    videos?: PlaceVideoRepository;
   } = {},
 ) {
   const store = new PlaceStore({ filePath: null, seed: options.seed ?? true, now: fixedNow });
@@ -33,6 +35,7 @@ function makeApp(
       enableLogger: false,
       geocode: options.geocode,
       images: options.images,
+      videos: options.videos,
       getSession: async () => ({ user: { id: "test-user" } }),
     }),
     store,
@@ -426,6 +429,91 @@ describe("place photo gallery routes", () => {
     const response = await app.request(`/api/places/${place.id}/images`, { method: "POST", body: form });
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ error: { code: "IMAGE_TYPE_UNSUPPORTED" } });
+  });
+});
+
+describe("place video gallery routes", () => {
+  it("lists, uploads, streams with range support and deletes videos for an owned place", async () => {
+    const video: PlaceVideo = {
+      id: "66a000000000000000000010",
+      name: "sunset.mp4",
+      contentType: "video/mp4",
+      size: 8,
+      uploadedAt: fixedNow().toISOString(),
+    };
+    const bytes = Buffer.from([0, 0, 0, 24, 102, 116, 121, 112]);
+    const calls: string[] = [];
+    const videos: PlaceVideoRepository = {
+      async count() { return 0; },
+      async list(userId, placeId) { calls.push(`list:${userId}:${placeId}`); return [video]; },
+      async upload(userId, placeId, name, contentType, data) {
+        calls.push(`upload:${userId}:${placeId}:${name}:${contentType}:${data.length}`);
+        return video;
+      },
+      async read(userId, placeId, videoId) {
+        calls.push(`read:${userId}:${placeId}:${videoId}`);
+        return { video, data: bytes };
+      },
+      async remove(userId, placeId, videoId) {
+        calls.push(`remove:${userId}:${placeId}:${videoId}`);
+        return true;
+      },
+      async removeForPlace() {},
+    };
+    const { app, store } = makeApp({ videos });
+    const place = store.list()[0]!;
+
+    const listed = await app.request(`/api/places/${place.id}/videos`);
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toMatchObject({ data: [video], meta: { max: 12 } });
+
+    const form = new FormData();
+    form.append("file", new File([bytes], video.name, { type: video.contentType }));
+    const uploaded = await app.request(`/api/places/${place.id}/videos`, { method: "POST", body: form });
+    expect(uploaded.status).toBe(201);
+    expect((await uploaded.json()).data).toEqual(video);
+
+    const read = await app.request(`/api/places/${place.id}/videos/${video.id}`);
+    expect(read.status).toBe(200);
+    expect(read.headers.get("content-type")).toBe("video/mp4");
+    expect(read.headers.get("accept-ranges")).toBe("bytes");
+    expect(Buffer.from(await read.arrayBuffer())).toEqual(bytes);
+
+    const partial = await app.request(`/api/places/${place.id}/videos/${video.id}`, {
+      headers: { Range: "bytes=2-5" },
+    });
+    expect(partial.status).toBe(206);
+    expect(partial.headers.get("content-range")).toBe("bytes 2-5/8");
+    expect(Buffer.from(await partial.arrayBuffer())).toEqual(bytes.subarray(2, 6));
+
+    const removed = await app.request(`/api/places/${place.id}/videos/${video.id}`, { method: "DELETE" });
+    expect(removed.status).toBe(204);
+    expect(calls).toEqual([
+      `list:test-user:${place.id}`,
+      `upload:test-user:${place.id}:${video.name}:${video.contentType}:${bytes.length}`,
+      `read:test-user:${place.id}:${video.id}`,
+      `read:test-user:${place.id}:${video.id}`,
+      `remove:test-user:${place.id}:${video.id}`,
+    ]);
+  });
+
+  it("rejects unsupported video types", async () => {
+    const videos: PlaceVideoRepository = {
+      async count() { return 0; },
+      async list() { return []; },
+      async upload() { throw new Error("must not upload"); },
+      async read() { return null; },
+      async remove() { return false; },
+      async removeForPlace() {},
+    };
+    const { app, store } = makeApp({ videos });
+    const place = store.list()[0]!;
+    const form = new FormData();
+    form.append("file", new File(["<svg></svg>"], "clip.avi", { type: "video/x-msvideo" }));
+
+    const response = await app.request(`/api/places/${place.id}/videos`, { method: "POST", body: form });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: { code: "VIDEO_TYPE_UNSUPPORTED" } });
   });
 });
 

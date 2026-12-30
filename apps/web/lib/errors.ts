@@ -22,6 +22,17 @@ export function errorMessage(error: unknown, t: Translate): string {
       case "IMAGE_REQUIRED":
       case "INVALID_IMAGE_UPLOAD":
         return t("detail.imageUploadFailed");
+      case "VIDEO_TOO_LARGE":
+        return t("detail.videoTooLarge");
+      case "VIDEO_TYPE_UNSUPPORTED":
+        return t("detail.videoTypeUnsupported");
+      case "VIDEO_LIMIT_REACHED":
+        return t("detail.videoLimit");
+      case "VIDEO_NOT_FOUND":
+        return t("detail.videoNotFound");
+      case "VIDEO_REQUIRED":
+      case "INVALID_VIDEO_UPLOAD":
+        return t("detail.videoUploadFailed");
       case "VALIDATION_ERROR":
         return t("validation.fixFields");
       case "INTERNAL_ERROR":

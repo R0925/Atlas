@@ -8,8 +8,21 @@ import {
   type PlaceStatus,
 } from "@atlas/shared";
 import Image from "next/image";
-import { ArrowUpRight, CalendarDays, ImagePlus, LoaderCircle, MapPin, Pencil, Star, Trash2, X } from "lucide-react";
-import { deletePlaceImage, fetchPlaceImages, MAX_PLACE_IMAGES, placeImageUrl, uploadPlaceImage, type PlaceImage } from "@/lib/api";
+import { ArrowUpRight, CalendarDays, ImagePlus, LoaderCircle, MapPin, Pencil, Star, Trash2, Video, X } from "lucide-react";
+import {
+  deletePlaceImage,
+  deletePlaceVideo,
+  fetchPlaceImages,
+  fetchPlaceVideos,
+  MAX_PLACE_IMAGES,
+  MAX_PLACE_VIDEOS,
+  placeImageUrl,
+  placeVideoUrl,
+  uploadPlaceImage,
+  uploadPlaceVideo,
+  type PlaceImage,
+  type PlaceVideo,
+} from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { CategoryIcon } from "./CategoryIcon";
 import { cx } from "@/lib/format";
@@ -38,6 +51,12 @@ export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingCh
   const [deletingImageId, setDeletingImageId] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const [videos, setVideos] = useState<PlaceVideo[]>([]);
+  const [videosLoading, setVideosLoading] = useState(true);
+  const [videosUploading, setVideosUploading] = useState(false);
+  const [deletingVideoId, setDeletingVideoId] = useState<string | null>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
@@ -66,6 +85,19 @@ export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingCh
       })
       .finally(() => {
         if (!cancelled) setImagesLoading(false);
+      });
+    fetchPlaceVideos(place.id)
+      .then((items) => {
+        if (!cancelled) {
+          setVideos(items);
+          setVideoError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setVideoError(errorMessage(error, t));
+      })
+      .finally(() => {
+        if (!cancelled) setVideosLoading(false);
       });
     return () => {
       cancelled = true;
@@ -107,6 +139,44 @@ export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingCh
       setImageError(errorMessage(error, t));
     } finally {
       setDeletingImageId(null);
+    }
+  }
+
+  async function addVideos(files: FileList | null) {
+    if (!files || files.length === 0 || videosUploading) return;
+    setVideoError(null);
+    const availableSlots = Math.max(0, MAX_PLACE_VIDEOS - videos.length);
+    if (availableSlots === 0) {
+      setVideoError(t("detail.videoLimit"));
+      return;
+    }
+    const selected = Array.from(files);
+    if (selected.length > availableSlots) setVideoError(t("detail.videoLimit"));
+    setVideosUploading(true);
+    try {
+      for (const file of selected.slice(0, availableSlots)) {
+        const uploaded = await uploadPlaceVideo(place.id, file);
+        setVideos((current) => [...current, uploaded]);
+      }
+    } catch (error) {
+      setVideoError(errorMessage(error, t));
+    } finally {
+      setVideosUploading(false);
+      if (videoInputRef.current) videoInputRef.current.value = "";
+    }
+  }
+
+  async function removeVideo(video: PlaceVideo) {
+    if (deletingVideoId || videosUploading) return;
+    setVideoError(null);
+    setDeletingVideoId(video.id);
+    try {
+      await deletePlaceVideo(place.id, video.id);
+      setVideos((current) => current.filter((item) => item.id !== video.id));
+    } catch (error) {
+      setVideoError(errorMessage(error, t));
+    } finally {
+      setDeletingVideoId(null);
     }
   }
 
@@ -297,18 +367,21 @@ export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingCh
           )}
         </div>
 
-        {/* Photo gallery */}
+        {/* Photo & video gallery */}
         <section className="mt-4" aria-label={t("detail.gallery")}>
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="atlas-label">{t("detail.gallery")}</span>
-                <span className="text-[10px] font-bold tabular-nums text-muted/65">
-                  {count(images.length, "detail.galleryCount.one", "detail.galleryCount.other")}
-                </span>
-              </div>
-              <p className="mt-1 text-[10px] leading-relaxed text-muted/70">{t("detail.galleryHelp")}</p>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="atlas-label">{t("detail.gallery")}</span>
+              <span className="text-[10px] font-bold tabular-nums text-muted/65">
+                {count(images.length, "detail.galleryCount.one", "detail.galleryCount.other")}
+                <span aria-hidden="true"> · </span>
+                {count(videos.length, "detail.videoCount.one", "detail.videoCount.other")}
+              </span>
             </div>
+            <p className="mt-1 text-[10px] leading-relaxed text-muted/70">{t("detail.galleryHelp")}</p>
+          </div>
+
+          <div className="mt-2 flex flex-wrap gap-1.5">
             <button
               type="button"
               onClick={() => imageInputRef.current?.click()}
@@ -317,6 +390,15 @@ export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingCh
             >
               {imagesUploading ? <LoaderCircle className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />}
               {t(imagesUploading ? "detail.uploadingPhotos" : "detail.addPhotos")}
+            </button>
+            <button
+              type="button"
+              onClick={() => videoInputRef.current?.click()}
+              disabled={videosUploading || videos.length >= MAX_PLACE_VIDEOS}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-white/70 px-2.5 py-1.5 text-[10.5px] font-bold text-forest transition-colors hover:border-forest/40 hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-50"
+            >
+              {videosUploading ? <LoaderCircle className="h-3 w-3 animate-spin" /> : <Video className="h-3 w-3" />}
+              {t(videosUploading ? "detail.uploadingVideos" : "detail.addVideos")}
             </button>
             <input
               ref={imageInputRef}
@@ -328,6 +410,16 @@ export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingCh
               aria-label={t("detail.addPhotos")}
               onChange={(event) => void addImages(event.currentTarget.files)}
             />
+            <input
+              ref={videoInputRef}
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime,video/ogg"
+              multiple
+              disabled={videosUploading || videos.length >= MAX_PLACE_VIDEOS}
+              className="sr-only"
+              aria-label={t("detail.addVideos")}
+              onChange={(event) => void addVideos(event.currentTarget.files)}
+            />
           </div>
 
           {imageError ? (
@@ -335,48 +427,92 @@ export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingCh
               {imageError}
             </p>
           ) : null}
-
-          {imagesLoading ? (
-            <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-muted/70" role="status">
-              <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-              {t("detail.loadingPhotos")}
+          {videoError ? (
+            <p className="mt-2 rounded-xl border border-coral/25 bg-coral/[0.07] px-3 py-2 text-[10.5px] font-semibold leading-relaxed text-[#9F4031]" role="alert">
+              {videoError}
             </p>
-          ) : images.length > 0 ? (
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {images.map((image) => (
-                <div key={image.id} className="group relative aspect-square overflow-hidden rounded-xl border border-line bg-paper/60">
-                  <a
-                    href={placeImageUrl(place.id, image.id)}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={t("detail.openPhoto", { name: image.name })}
-                    className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest/50"
-                  >
-                    <Image
-                      src={placeImageUrl(place.id, image.id)}
-                      alt={image.name}
-                      fill
-                      unoptimized
-                      sizes="(max-width: 1023px) 28vw, 100px"
-                      className="object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-                    />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => void removeImage(image)}
-                    disabled={busy || imagesUploading || deletingImageId !== null}
-                    aria-label={t("detail.removePhoto", { name: image.name })}
-                    className="absolute end-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-ink/75 text-white opacity-100 shadow-sm transition-colors hover:bg-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-wait disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-                  >
-                    {deletingImageId === image.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                  </button>
-                </div>
-              ))}
+          ) : null}
+
+          {imagesLoading || videosLoading ? (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-muted/70" role="status">
+              {imagesLoading ? (
+                <span className="flex items-center gap-1.5">
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  {t("detail.loadingPhotos")}
+                </span>
+              ) : null}
+              {videosLoading ? (
+                <span className="flex items-center gap-1.5">
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  {t("detail.loadingVideos")}
+                </span>
+              ) : null}
             </div>
-          ) : (
+          ) : images.length === 0 && videos.length === 0 ? (
             <p className="mt-2 rounded-xl border border-dashed border-line-strong/70 px-3 py-2.5 text-[11px] leading-relaxed text-muted/70">
               {t("detail.galleryEmpty")}
             </p>
+          ) : (
+            <>
+              {images.length > 0 ? (
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {images.map((image) => (
+                    <div key={image.id} className="group relative aspect-square overflow-hidden rounded-xl border border-line bg-paper/60">
+                      <a
+                        href={placeImageUrl(place.id, image.id)}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={t("detail.openPhoto", { name: image.name })}
+                        className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest/50"
+                      >
+                        <Image
+                          src={placeImageUrl(place.id, image.id)}
+                          alt={image.name}
+                          fill
+                          unoptimized
+                          sizes="(max-width: 1023px) 28vw, 100px"
+                          className="object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                        />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => void removeImage(image)}
+                        disabled={busy || imagesUploading || deletingImageId !== null}
+                        aria-label={t("detail.removePhoto", { name: image.name })}
+                        className="absolute end-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-ink/75 text-white opacity-100 shadow-sm transition-colors hover:bg-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-wait disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                      >
+                        {deletingImageId === image.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {videos.length > 0 ? (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {videos.map((video) => (
+                    <div key={video.id} className="group relative aspect-video overflow-hidden rounded-xl border border-line bg-ink shadow-[0_10px_24px_-20px_rgba(28,42,36,0.8)]">
+                      <video
+                        src={placeVideoUrl(place.id, video.id)}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        title={video.name}
+                        className="absolute inset-0 h-full w-full bg-ink object-contain"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void removeVideo(video)}
+                        disabled={busy || videosUploading || deletingVideoId !== null}
+                        aria-label={t("detail.removeVideo", { name: video.name })}
+                        className="absolute end-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-ink/75 text-white opacity-100 shadow-sm transition-colors hover:bg-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-wait disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                      >
+                        {deletingVideoId === video.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </>
           )}
         </section>
 

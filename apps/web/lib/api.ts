@@ -10,6 +10,7 @@ import type {
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "/backend").replace(/\/$/, "");
 export const MAX_PLACE_IMAGES = 24;
+export const MAX_PLACE_VIDEOS = 12;
 
 export interface PlaceImage {
   id: string;
@@ -18,6 +19,8 @@ export interface PlaceImage {
   size: number;
   uploadedAt: string;
 }
+
+export type PlaceVideo = PlaceImage;
 
 export class ApiClientError extends Error {
   readonly status: number;
@@ -133,6 +136,32 @@ export async function uploadPlaceImage(placeId: string, file: File): Promise<Pla
 export async function deletePlaceImage(placeId: string, imageId: string): Promise<void> {
   await request<void>(
     `/api/places/${encodeURIComponent(placeId)}/images/${encodeURIComponent(imageId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function fetchPlaceVideos(placeId: string): Promise<PlaceVideo[]> {
+  const response = await request<{ data: PlaceVideo[] }>(`/api/places/${encodeURIComponent(placeId)}/videos`);
+  return response.data;
+}
+
+export function placeVideoUrl(placeId: string, videoId: string): string {
+  return `${API_BASE}/api/places/${encodeURIComponent(placeId)}/videos/${encodeURIComponent(videoId)}`;
+}
+
+export async function uploadPlaceVideo(placeId: string, file: File): Promise<PlaceVideo> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await request<{ data: PlaceVideo }>(`/api/places/${encodeURIComponent(placeId)}/videos`, {
+    method: "POST",
+    body,
+  });
+  return response.data;
+}
+
+export async function deletePlaceVideo(placeId: string, videoId: string): Promise<void> {
+  await request<void>(
+    `/api/places/${encodeURIComponent(placeId)}/videos/${encodeURIComponent(videoId)}`,
     { method: "DELETE" },
   );
 }

@@ -16,6 +16,12 @@ import { ApiError, parseWithSchema } from "./errors.js";
 import { geocodePlaces, type GeocoderOptions } from "./geocode.js";
 import type { PlaceRepository, UserPlaceStore } from "./repository.js";
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGES_PER_PLACE, type PlaceImageRepository } from "./images.js";
+import {
+  ALLOWED_VIDEO_TYPES,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEOS_PER_PLACE,
+  type PlaceVideoRepository,
+} from "./videos.js";
 
 interface AppVariables {
   userId: string;
@@ -28,6 +34,7 @@ export interface AppOptions {
   getSession?: (headers: Headers) => Promise<{ user: { id: string } } | null>;
   googleAuthEnabled?: boolean;
   images?: PlaceImageRepository;
+  videos?: PlaceVideoRepository;
   geocode?: (query: string, language: string) => Promise<GeocodeResult[]>;
   enableLogger?: boolean;
   geocodeOptions?: GeocoderOptions;
@@ -53,6 +60,52 @@ async function findPlaceOrThrow(store: UserPlaceStore, id: string): Promise<Plac
   const place = await store.get(id);
   if (!place) throw new ApiError(404, "PLACE_NOT_FOUND", "We couldn't find that place. It may have been removed.");
   return place;
+}
+
+/** Serves stored photo/video bytes with private caching and single-range support for seekable playback. */
+function mediaResponse(
+  c: Context,
+  media: { name: string; contentType: string },
+  data: Buffer,
+): Response {
+  const headers = {
+    "Content-Type": media.contentType,
+    "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(media.name)}`,
+    "Cache-Control": "private, max-age=3600",
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Accept-Ranges": "bytes",
+  };
+  const range = c.req.header("range")?.trim();
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (!match || (match[1] === "" && match[2] === "")) {
+      return c.body(new Uint8Array(), 416, { ...headers, "Content-Range": `bytes */${data.length}` });
+    }
+    let start: number;
+    let end: number;
+    if (match[1] === "") {
+      const suffixLength = Number(match[2]);
+      if (!Number.isFinite(suffixLength) || suffixLength <= 0) {
+        return c.body(new Uint8Array(), 416, { ...headers, "Content-Range": `bytes */${data.length}` });
+      }
+      start = Math.max(0, data.length - suffixLength);
+      end = data.length - 1;
+    } else {
+      start = Number(match[1]);
+      end = match[2] === "" ? data.length - 1 : Math.min(Number(match[2]), data.length - 1);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= data.length) {
+        return c.body(new Uint8Array(), 416, { ...headers, "Content-Range": `bytes */${data.length}` });
+      }
+    }
+    const chunk = data.subarray(start, end + 1);
+    return c.body(new Uint8Array(chunk), 206, {
+      ...headers,
+      "Content-Range": `bytes ${start}-${end}/${data.length}`,
+      "Content-Length": String(chunk.length),
+    });
+  }
+  return c.body(new Uint8Array(data), 200, { ...headers, "Content-Length": String(data.length) });
 }
 
 export function createApp(repository: PlaceRepository, options: AppOptions = {}) {
@@ -123,6 +176,10 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
           "POST /api/places/:id/images (requires an account)",
           "GET /api/places/:id/images/:imageId (requires an account)",
           "DELETE /api/places/:id/images/:imageId (requires an account)",
+          "GET /api/places/:id/videos (requires an account)",
+          "POST /api/places/:id/videos (requires an account)",
+          "GET /api/places/:id/videos/:videoId (requires an account)",
+          "DELETE /api/places/:id/videos/:videoId (requires an account)",
           "GET /api/stats (requires an account)",
           "GET /api/geocode?q=&lang=en|fa",
         ],
@@ -203,14 +260,7 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
     if (!options.images) throw new ApiError(503, "IMAGE_STORAGE_UNAVAILABLE", "Photo storage is not configured.");
     const image = await options.images.read(c.get("userId"), place.id, c.req.param("imageId"));
     if (!image) throw new ApiError(404, "IMAGE_NOT_FOUND", "We couldn't find that photo.");
-    return c.body(new Uint8Array(image.data), 200, {
-      "Content-Type": image.image.contentType,
-      "Content-Length": String(image.image.size),
-      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(image.image.name)}`,
-      "Cache-Control": "private, max-age=3600",
-      "X-Content-Type-Options": "nosniff",
-      "Cross-Origin-Resource-Policy": "same-origin",
-    });
+    return mediaResponse(c, image.image, image.data);
   });
 
   app.delete("/api/places/:id/images/:imageId", async (c) => {
@@ -218,6 +268,66 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
     if (!options.images) throw new ApiError(503, "IMAGE_STORAGE_UNAVAILABLE", "Photo storage is not configured.");
     const removed = await options.images.remove(c.get("userId"), place.id, c.req.param("imageId"));
     if (!removed) throw new ApiError(404, "IMAGE_NOT_FOUND", "We couldn't find that photo.");
+    return c.body(null, 204);
+  });
+
+  app.get("/api/places/:id/videos", async (c) => {
+    const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
+    if (!options.videos) throw new ApiError(503, "VIDEO_STORAGE_UNAVAILABLE", "Video storage is not configured.");
+    const data = await options.videos.list(c.get("userId"), place.id);
+    return c.json({ data, meta: { max: MAX_VIDEOS_PER_PLACE } });
+  });
+
+  app.post("/api/places/:id/videos", async (c) => {
+    const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
+    if (!options.videos) throw new ApiError(503, "VIDEO_STORAGE_UNAVAILABLE", "Video storage is not configured.");
+
+    const contentLength = Number(c.req.header("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > MAX_VIDEO_BYTES + 64 * 1024) {
+      throw new ApiError(413, "VIDEO_TOO_LARGE", "Each video must be 100 MB or smaller.");
+    }
+
+    let form: FormData;
+    try {
+      form = await c.req.formData();
+    } catch {
+      throw new ApiError(400, "INVALID_VIDEO_UPLOAD", "Choose a video file to upload.");
+    }
+
+    const file = form.get("file");
+    if (!file || typeof file === "string" || file.size === 0) {
+      throw new ApiError(422, "VIDEO_REQUIRED", "Choose a video file to upload.");
+    }
+    if (!ALLOWED_VIDEO_TYPES.has(file.type)) {
+      throw new ApiError(422, "VIDEO_TYPE_UNSUPPORTED", "Use an MP4, WebM, MOV or OGG video.");
+    }
+    if (file.size > MAX_VIDEO_BYTES) {
+      throw new ApiError(413, "VIDEO_TOO_LARGE", "Each video must be 100 MB or smaller.");
+    }
+
+    const userId = c.get("userId");
+    if ((await options.videos.count(userId, place.id)) >= MAX_VIDEOS_PER_PLACE) {
+      throw new ApiError(409, "VIDEO_LIMIT_REACHED", `A place can have at most ${MAX_VIDEOS_PER_PLACE} videos.`);
+    }
+
+    const data = Buffer.from(await file.arrayBuffer());
+    const video = await options.videos.upload(userId, place.id, file.name, file.type, data);
+    return c.json({ data: video }, 201);
+  });
+
+  app.get("/api/places/:id/videos/:videoId", async (c) => {
+    const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
+    if (!options.videos) throw new ApiError(503, "VIDEO_STORAGE_UNAVAILABLE", "Video storage is not configured.");
+    const video = await options.videos.read(c.get("userId"), place.id, c.req.param("videoId"));
+    if (!video) throw new ApiError(404, "VIDEO_NOT_FOUND", "We couldn't find that video.");
+    return mediaResponse(c, video.video, video.data);
+  });
+
+  app.delete("/api/places/:id/videos/:videoId", async (c) => {
+    const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
+    if (!options.videos) throw new ApiError(503, "VIDEO_STORAGE_UNAVAILABLE", "Video storage is not configured.");
+    const removed = await options.videos.remove(c.get("userId"), place.id, c.req.param("videoId"));
+    if (!removed) throw new ApiError(404, "VIDEO_NOT_FOUND", "We couldn't find that video.");
     return c.body(null, 204);
   });
 
@@ -244,6 +354,12 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
     } catch (error) {
       // Preserve the successful place deletion; an orphaned photo is not visible without its place.
       console.error("[images] Could not clean up photos for deleted place:", error);
+    }
+    try {
+      await options.videos?.removeForPlace(c.get("userId"), id);
+    } catch (error) {
+      // Preserve the successful place deletion; an orphaned video is not visible without its place.
+      console.error("[videos] Could not clean up videos for deleted place:", error);
     }
     return c.body(null, 204);
   });
