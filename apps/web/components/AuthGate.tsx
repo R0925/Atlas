@@ -16,6 +16,7 @@ import { useI18n } from "@/lib/i18n/client";
 import type { DictionaryKey } from "@/lib/i18n/dictionaries";
 import { BrandMark } from "./BrandMark";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { ThemeSwitcher } from "./ThemeSwitcher";
 import { AtlasApp } from "./AtlasApp";
 
 type AuthMode = "sign-in" | "sign-up";
@@ -123,14 +124,15 @@ export function AuthGate() {
   }
 
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-[#F3EEE4] px-4 pb-8 pt-20 sm:px-6 lg:flex lg:items-center lg:py-8">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_8%_0%,rgba(255,255,255,0.82),transparent_38%),radial-gradient(ellipse_at_100%_100%,rgba(226,99,74,0.08),transparent_34%)]" />
-      <div className="absolute end-4 top-4 z-20 sm:end-6 sm:top-6">
+    <main className="relative min-h-dvh overflow-hidden bg-paper px-4 pb-8 pt-20 sm:px-6 lg:flex lg:items-center lg:py-8">
+      <div className="pointer-events-none absolute inset-0 [background-image:var(--atlas-body-image)]" />
+      <div className="absolute end-4 top-4 z-20 flex items-center gap-2 sm:end-6 sm:top-6">
+        <ThemeSwitcher />
         <LanguageSwitcher />
       </div>
 
       <div className="relative mx-auto grid w-full max-w-[1180px] grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(400px,0.9fr)] lg:gap-12 xl:gap-20">
-        <section className="relative hidden min-h-[680px] flex-col overflow-hidden rounded-[34px] bg-[#183A2F] p-10 text-cream shadow-[0_35px_90px_-40px_rgba(16,39,31,0.55)] lg:flex xl:p-14">
+        <section className="relative hidden min-h-[680px] flex-col overflow-hidden rounded-[34px] bg-forest-dark p-10 text-cream shadow-[0_35px_90px_-40px_rgba(16,39,31,0.55)] lg:flex xl:p-14">
           <div className="pointer-events-none absolute -end-28 -top-28 h-[430px] w-[430px] rounded-full border border-white/[0.08]" />
           <div className="pointer-events-none absolute -end-12 -top-12 h-[300px] w-[300px] rounded-full border border-white/[0.1]" />
           <div className="pointer-events-none absolute end-10 top-16 h-36 w-36 rounded-full bg-[#D9B36B]/[0.08] blur-3xl" />
@@ -171,21 +173,21 @@ export function AuthGate() {
             </div>
           </div>
 
-          <div className="relative mt-5 overflow-hidden rounded-[26px] border border-white/10 bg-[#21483B] p-5">
+          <div className="relative mt-5 overflow-hidden rounded-[26px] border border-white/10 bg-forest p-5">
             <div className="absolute inset-0 opacity-35 [background-image:linear-gradient(rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:28px_28px]" />
             <svg aria-hidden="true" viewBox="0 0 540 170" className="absolute inset-0 h-full w-full text-[#D9B36B]/45">
               <path d="M32 120C112 95 122 39 205 49s87 67 156 39 89-58 147-45" fill="none" stroke="currentColor" strokeDasharray="5 8" strokeWidth="2" />
             </svg>
             <div className="relative flex h-[126px] items-center justify-between px-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#183A2F] text-[#E98770] shadow-lg"><MapPin className="h-5 w-5" /></span>
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#183A2F] text-[#D9B36B] shadow-lg"><Star className="h-5 w-5" /></span>
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#183A2F] text-[#91C6A7] shadow-lg"><MapPin className="h-5 w-5" /></span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-forest-dark text-[#E98770] shadow-lg"><MapPin className="h-5 w-5" /></span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-forest-dark text-[#D9B36B] shadow-lg"><Star className="h-5 w-5" /></span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-forest-dark text-[#91C6A7] shadow-lg"><MapPin className="h-5 w-5" /></span>
             </div>
             <p className="relative px-3 pb-1 text-[11px] font-medium text-cream/50">{t("auth.heroFootnote")}</p>
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-[460px] rounded-[30px] border border-white/80 bg-[#FCFAF6] p-6 shadow-[0_32px_80px_-40px_rgba(28,42,36,0.32)] sm:p-9 lg:mx-0 lg:justify-self-end">
+        <section className="mx-auto w-full max-w-[460px] rounded-[30px] border border-white/80 bg-cream p-6 shadow-[0_32px_80px_-40px_rgba(28,42,36,0.32)] sm:p-9 lg:mx-0 lg:justify-self-end">
           <div className="mb-7 flex items-center gap-3 lg:hidden">
             <BrandMark className="h-11 w-11 rounded-[14px]" />
             <div>
@@ -287,7 +289,7 @@ export function AuthGate() {
                 </label>
 
                 {error ? (
-                  <p className="rounded-xl border border-coral/25 bg-coral/10 px-3.5 py-3 text-[12.5px] font-semibold leading-relaxed text-[#9F4031]" role="alert">
+                  <p className="rounded-xl border border-coral/25 bg-coral/10 px-3.5 py-3 text-[12.5px] font-semibold leading-relaxed text-danger" role="alert">
                     {t(error)}
                   </p>
                 ) : null}

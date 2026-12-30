@@ -21,7 +21,7 @@ export function TripCover({ trip, sizes, className }: TripCoverProps) {
   return (
     <span
       className={cx(
-        "block overflow-hidden bg-[linear-gradient(135deg,#21483B_0%,#183A2F_52%,#2C5A48_100%)]",
+        "atlas-trip-fallback block overflow-hidden",
         className,
       )}
     >

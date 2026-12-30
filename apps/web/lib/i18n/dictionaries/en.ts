@@ -19,6 +19,14 @@ export const en = {
   /* Language switcher */
   "language.switchTo": "Switch language to {language}",
 
+  /* Themes */
+  "theme.button": "Change theme",
+  "theme.menu": "Theme",
+  "theme.classic.label": "Atlas Classic",
+  "theme.classic.description": "Warm paper, forest green, and coral accents.",
+  "theme.vintage.label": "Cozy Vintage",
+  "theme.vintage.description": "Aged parchment, muted olive, and faded brick red accents.",
+
   /* Loading states */
   "loading.tagline": "Unfolding your map",
   "app.mapLoading": "Unfolding the map…",

@@ -16,8 +16,8 @@ export function BrandMark({ className }: { className?: string }) {
           fill="currentColor"
         />
         <path d="M22 7.5 22 36.5M7.5 22 36.5 22" stroke="#F6F1E7" strokeOpacity="0.0" />
-        <circle cx="22" cy="22" r="3.2" fill="#E2634A" stroke="#F8F4EB" strokeWidth="1.3" />
-        <circle cx="35" cy="10" r="1.6" fill="#E3A53F" />
+        <circle cx="22" cy="22" r="3.2" fill="var(--color-coral)" stroke="var(--color-cream)" strokeWidth="1.3" />
+        <circle cx="35" cy="10" r="1.6" fill="var(--color-ochre)" />
       </svg>
     </span>
   );

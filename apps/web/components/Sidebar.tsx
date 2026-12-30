@@ -479,7 +479,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={onCreateTrip}
-              className="inline-flex items-center gap-1 rounded-full bg-coral px-3 py-1.5 text-[11.5px] font-bold text-white shadow-[0_10px_20px_-12px_rgba(226,99,74,0.9)] transition-all duration-200 hover:-translate-y-px hover:bg-[#cf513a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40"
+              className="inline-flex items-center gap-1 rounded-full bg-coral px-3 py-1.5 text-[11.5px] font-bold text-white shadow-[0_10px_20px_-12px_rgba(226,99,74,0.9)] transition-all duration-200 hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
               {t("sidebar.newTrip")}
@@ -545,7 +545,7 @@ export function Sidebar({
                 <PlaceCard key={place.id} place={place} selected={selectedId === place.id} onSelect={onSelect} />
               ))}
               {error ? (
-                <p className="rounded-xl bg-coral/10 px-3 py-2 text-[12px] font-medium text-[#A3442F]">{error}</p>
+                <p className="rounded-xl bg-coral/10 px-3 py-2 text-[12px] font-medium text-danger">{error}</p>
               ) : null}
             </div>
           )
@@ -594,7 +594,7 @@ export function Sidebar({
               />
             ))}
             {tripsError ? (
-              <p className="rounded-xl bg-coral/10 px-3 py-2 text-[12px] font-medium text-[#A3442F]">{tripsError}</p>
+              <p className="rounded-xl bg-coral/10 px-3 py-2 text-[12px] font-medium text-danger">{tripsError}</p>
             ) : null}
           </div>
         )}

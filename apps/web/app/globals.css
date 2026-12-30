@@ -12,12 +12,66 @@
   --color-forest: #2b5949;
   --color-forest-dark: #183a2f;
   --color-coral: #e2634a;
+  --color-coral-strong: #cf513a;
   --color-ochre: #e3a53f;
   --color-sand: #e7dccb;
   --color-line: #e2dacd;
   --color-line-strong: #c9bfae;
   --color-muted: #6c766f;
   --color-sage: #dce8e0;
+  --color-danger: #a3442f;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Themes                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/* Default theme tokens ("classic"). Add a new theme by adding a
+   :root[data-theme="<id>"] block and a matching entry in lib/themes.ts. */
+:root {
+  --atlas-body-image:
+    radial-gradient(1100px 620px at 8% -8%, rgba(255, 255, 255, 0.65), transparent 62%),
+    radial-gradient(900px 540px at 100% 108%, rgba(226, 99, 74, 0.07), transparent 60%);
+  --atlas-selection: rgba(226, 99, 74, 0.22);
+  --atlas-stage-bg: #efe9df;
+  --atlas-stage-dot: rgba(28, 42, 36, 0.09);
+  --atlas-map-bg: #b8d4d9;
+  --atlas-map-filter: saturate(0.8) contrast(0.97) brightness(1.015) sepia(0.07);
+  --atlas-trip-gradient: linear-gradient(135deg, #21483b 0%, #183a2f 52%, #2c5a48 100%);
+}
+
+:root[data-theme="vintage"] {
+  --color-paper: #eadbc0;
+  --color-cream: #f7ecd6;
+  --color-ink: #35261d;
+  --color-forest: #526044;
+  --color-forest-dark: #39432f;
+  --color-coral: #a84d3f;
+  --color-coral-strong: #8c3c31;
+  --color-ochre: #bf883c;
+  --color-sand: #dbc6a4;
+  --color-line: #cdb794;
+  --color-line-strong: #b19875;
+  --color-muted: #7a6856;
+  --color-sage: #d9dcc3;
+  --color-danger: #8f3a2c;
+
+  --atlas-body-image:
+    radial-gradient(1200px 700px at 10% -10%, rgba(255, 248, 230, 0.5), transparent 60%),
+    radial-gradient(1000px 600px at 100% 110%, rgba(140, 70, 45, 0.12), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(90, 62, 35, 0.025) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(90, 62, 35, 0.02) 0 1px, transparent 1px 4px);
+  --atlas-selection: rgba(168, 77, 63, 0.22);
+  --atlas-stage-bg: #e2d0b1;
+  --atlas-stage-dot: rgba(53, 38, 29, 0.12);
+  --atlas-map-bg: #cbb99a;
+  --atlas-map-filter: saturate(0.72) contrast(0.96) brightness(1.02) sepia(0.32) hue-rotate(-6deg);
+  --atlas-trip-gradient: linear-gradient(
+    135deg,
+    var(--color-forest) 0%,
+    var(--color-forest-dark) 52%,
+    color-mix(in srgb, var(--color-forest) 72%, var(--color-ochre)) 100%
+  );
 }
 
 @layer base {
@@ -30,9 +84,7 @@
     min-height: 100%;
     margin: 0;
     background-color: var(--color-paper);
-    background-image:
-      radial-gradient(1100px 620px at 8% -8%, rgba(255, 255, 255, 0.65), transparent 62%),
-      radial-gradient(900px 540px at 100% 108%, rgba(226, 99, 74, 0.07), transparent 60%);
+    background-image: var(--atlas-body-image);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-feature-settings: "ss02" on, "cv11" on;
@@ -53,7 +105,7 @@
   }
 
   ::selection {
-    background: rgba(226, 99, 74, 0.22);
+    background: var(--atlas-selection);
     color: var(--color-ink);
   }
 }
@@ -89,9 +141,13 @@
 }
 
 .atlas-stage {
-  background-color: #efe9df;
-  background-image: radial-gradient(rgba(28, 42, 36, 0.09) 0.75px, transparent 0.75px);
+  background-color: var(--atlas-stage-bg);
+  background-image: radial-gradient(var(--atlas-stage-dot) 0.75px, transparent 0.75px);
   background-size: 16px 16px;
+}
+
+.atlas-trip-fallback {
+  background: var(--atlas-trip-gradient);
 }
 
 /* Thin, quiet scrollbars */
@@ -128,7 +184,7 @@
 /* -------------------------------------------------------------------------- */
 
 .leaflet-container {
-  background: #b8d4d9; /* matches the filtered OSM ocean so the map fades in and ends cleanly */
+  background: var(--atlas-map-bg); /* matches the filtered OSM ocean so the map fades in and ends cleanly */
   color: var(--color-ink);
   direction: ltr; /* Leaflet lays out panes and controls for LTR; app overlays handle RTL themselves. */
   font-family: var(--font-sans);
@@ -136,7 +192,7 @@
 }
 /* Beat Leaflet's own `.leaflet-container { background: #ddd }` regardless of stylesheet order. */
 .leaflet-container.atlas-map-canvas {
-  background: #b8d4d9;
+  background: var(--atlas-map-bg);
 }
 .leaflet-container:focus-visible {
   outline: 2px solid rgba(43, 89, 73, 0.55);
@@ -144,15 +200,15 @@
 }
 
 .leaflet-tile-pane {
-  filter: saturate(0.8) contrast(0.97) brightness(1.015) sepia(0.07);
+  filter: var(--atlas-map-filter);
 }
 
 .leaflet-control-attribution {
   margin: 0 !important;
   padding: 2px 7px !important;
   border-top-right-radius: 8px;
-  background: rgba(252, 250, 246, 0.82) !important;
-  color: #5b665f !important;
+  background: color-mix(in srgb, var(--color-cream) 82%, transparent) !important;
+  color: var(--color-muted) !important;
   font-family: var(--font-sans);
   font-size: 9.5px !important;
   line-height: 1.5;
@@ -210,9 +266,9 @@
   width: 35px;
   height: 35px;
   border-radius: 999px;
-  border: 2.5px solid #fffdf8;
+  border: 2.5px solid var(--color-cream);
   background: var(--pin-color, var(--color-forest));
-  color: #fffdf8;
+  color: var(--color-cream);
   box-shadow:
     0 7px 15px -5px rgba(20, 35, 28, 0.6),
     0 0 0 1px rgba(20, 35, 28, 0.08);
@@ -240,7 +296,7 @@
 .atlas-pin-selected .atlas-pin-badge {
   width: 40px;
   height: 40px;
-  border-color: #ffffff;
+  border-color: var(--color-cream);
   transform: translateY(-2px) scale(1.06);
   box-shadow:
     0 0 0 5px color-mix(in srgb, var(--pin-color) 26%, transparent),
@@ -258,7 +314,7 @@
   transform: translateX(-50%);
   padding: 4px 10px;
   border-radius: 999px;
-  background: #fffdf8;
+  background: var(--color-cream);
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 11.5px;
@@ -284,8 +340,8 @@
   gap: 2px;
   padding: 4px;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  background: rgba(252, 250, 246, 0.92);
+  border: 1px solid color-mix(in srgb, var(--color-cream) 75%, white);
+  background: color-mix(in srgb, var(--color-cream) 92%, transparent);
   box-shadow: 0 16px 34px -16px rgba(28, 42, 36, 0.6);
   backdrop-filter: blur(10px);
   transform: translateX(-50%);
@@ -556,8 +612,8 @@
 }
 
 .atlas-datepicker.rmdp-wrapper .rmdp-day.rmdp-today span {
-  background-color: rgba(227, 165, 63, 0.2) !important;
-  color: #8e5c16 !important;
+  background-color: color-mix(in srgb, var(--color-ochre) 22%, transparent) !important;
+  color: var(--color-ink) !important;
 }
 
 .atlas-datepicker.rmdp-wrapper .rmdp-day.rmdp-selected span:not(.highlight) {
@@ -572,7 +628,7 @@
 }
 
 .atlas-datepicker.rmdp-wrapper .rmdp-day.rmdp-selected span:hover {
-  background-color: #cf513a !important;
+  background-color: var(--color-coral-strong) !important;
   color: #fff !important;
 }
 

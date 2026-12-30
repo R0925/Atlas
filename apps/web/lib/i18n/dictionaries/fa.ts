@@ -18,6 +18,14 @@ export const fa: Dictionary = {
   /* Language switcher */
   "language.switchTo": "تغییر زبان به {language}",
 
+  /* Themes */
+  "theme.button": "تغییر پوسته",
+  "theme.menu": "پوسته",
+  "theme.classic.label": "کلاسیک اطلس",
+  "theme.classic.description": "کاغذ گرم، سبز جنگلی و لهجه‌های مرجانی.",
+  "theme.vintage.label": "وینتیج دنج",
+  "theme.vintage.description": "کاغذ کهنه، زیتونی محو و قرمزهای آجری رنگ‌ورو رفته.",
+
   /* Loading states */
   "loading.tagline": "در حال گشودن نقشهٔ شما",
   "app.mapLoading": "در حال گشودن نقشه…",

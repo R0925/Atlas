@@ -31,6 +31,7 @@ import type { AuthUser } from "@/lib/auth";
 import type { MapFocus } from "./MapView";
 import { BrandMark } from "./BrandMark";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { ThemeSwitcher } from "./ThemeSwitcher";
 import { PlaceDetail } from "./PlaceDetail";
 import { PlaceModal, type PlaceModalState } from "./PlaceModal";
 import { Sidebar, type SidebarTab } from "./Sidebar";
@@ -40,7 +41,7 @@ import { TripModal, type TripModalState } from "./TripModal";
 function MapLoading() {
   const { t } = useI18n();
   return (
-    <div className="flex h-full w-full items-center justify-center bg-[#e6dfd2] lg:rounded-[26px] lg:ring-1 lg:ring-ink/10">
+    <div className="flex h-full w-full items-center justify-center bg-paper lg:rounded-[26px] lg:ring-1 lg:ring-ink/10">
       <div className="flex flex-col items-center gap-3 text-center">
         <LoaderCircle className="h-6 w-6 animate-spin text-forest" strokeWidth={2.2} />
         <p className="font-display text-[17px] font-semibold text-ink/75">{t("app.mapLoading")}</p>
@@ -478,6 +479,40 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
           countries: count(stats.countries, "common.countryCount.one", "common.countryCount.other"),
         });
 
+  function accountMenu(alignment: "start" | "end") {
+    if (!accountMenuOpen) return null;
+    return (
+      <div
+        className={cx(
+          "atlas-scroll absolute top-[calc(100%+8px)] z-[1600] max-h-[min(72dvh,460px)] w-[272px] overflow-y-auto rounded-2xl border border-line bg-cream p-2.5 shadow-[0_20px_50px_-24px_rgba(28,42,36,0.55)]",
+          alignment === "start" ? "start-0" : "end-0",
+        )}
+      >
+        <div className="truncate px-2.5 py-2">
+          <p className="truncate text-[13px] font-extrabold text-ink">{user.name}</p>
+          <p className="truncate text-[11px] font-medium text-muted">{user.email}</p>
+        </div>
+        <div className="my-1 border-t border-line" />
+        <ThemeSwitcher variant="inline" />
+        <div className="my-1 border-t border-line" />
+        <LanguageSwitcher variant="menu" />
+        <div className="my-1 border-t border-line" />
+        <button
+          type="button"
+          onClick={async () => {
+            const signedOut = await onSignOut();
+            if (signedOut) setAccountMenuOpen(false);
+            else notify(t("auth.errorNetwork"), "error");
+          }}
+          className="flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+        >
+          <LogOut className="h-4 w-4 text-muted" aria-hidden="true" />
+          {t("auth.signOut")}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={rootRef}
@@ -526,14 +561,22 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
         />
 
         {/* Floating top bar */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex items-start justify-between gap-2 p-3 lg:p-7">
-          <div className="pointer-events-auto flex items-center lg:hidden">
-            <div className="flex items-center gap-2 rounded-full border border-white/60 bg-cream/90 py-1.5 ps-1.5 pe-3.5 shadow-[0_10px_28px_-14px_rgba(28,42,36,0.5)] backdrop-blur-md">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[1400] flex items-start justify-between gap-2 p-3 lg:p-7">
+          <div className="pointer-events-auto relative flex items-center lg:hidden">
+            <button
+              type="button"
+              onClick={() => setAccountMenuOpen((open) => !open)}
+              aria-label={t("auth.accountMenu")}
+              aria-haspopup="menu"
+              aria-expanded={accountMenuOpen}
+              className="flex items-center gap-2 rounded-full border border-white/60 bg-cream/90 py-1.5 ps-1.5 pe-3.5 shadow-[0_10px_28px_-14px_rgba(28,42,36,0.5)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+            >
               <BrandMark className="h-7 w-7 rounded-[9px]" />
               <span className="font-display text-[17px] font-semibold leading-none tracking-[-0.02em] text-ink">
                 Atlas<span className="text-coral">.</span>
               </span>
-            </div>
+            </button>
+            {accountMenu("start")}
           </div>
 
           <div className="pointer-events-auto hidden items-center gap-2 rounded-full border border-white/60 bg-cream/85 px-3.5 py-2 shadow-[0_10px_28px_-16px_rgba(28,42,36,0.45)] backdrop-blur-md lg:flex">
@@ -542,8 +585,6 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
           </div>
 
           <div className="pointer-events-auto flex items-center gap-2">
-            <LanguageSwitcher />
-
             <button
               type="button"
               onClick={togglePinMode}
@@ -566,45 +607,26 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
               onClick={openCreateModal}
               className={cx(
                 overlayButtonBase,
-                "bg-coral px-4 text-white shadow-[0_12px_26px_-12px_rgba(226,99,74,0.95)] hover:-translate-y-px hover:bg-[#cf513a]",
+                "bg-coral px-4 text-white shadow-[0_12px_26px_-12px_rgba(226,99,74,0.95)] hover:-translate-y-px hover:bg-coral-strong",
               )}
             >
               <Plus className="h-4 w-4" strokeWidth={2.6} />
-              <span className="hidden sm:inline">{t("topbar.addPlace")}</span>
+              <span>{t("topbar.addPlace")}</span>
             </button>
 
-            <div className="relative">
+            <div className="relative hidden lg:block">
               <button
                 type="button"
                 onClick={() => setAccountMenuOpen((open) => !open)}
                 aria-label={t("auth.accountMenu")}
+                aria-haspopup="menu"
                 aria-expanded={accountMenuOpen}
                 title={user.name}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/60 bg-cream/90 text-ink shadow-[0_10px_28px_-16px_rgba(28,42,36,0.45)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
               >
                 <UserRound className="h-4 w-4" strokeWidth={2.2} />
               </button>
-              {accountMenuOpen ? (
-                <div className="absolute end-0 top-[calc(100%+8px)] z-[1200] w-60 rounded-2xl border border-line bg-cream p-2.5 shadow-[0_20px_50px_-24px_rgba(28,42,36,0.55)]">
-                  <div className="truncate px-2.5 py-2">
-                    <p className="truncate text-[13px] font-extrabold text-ink">{user.name}</p>
-                    <p className="truncate text-[11px] font-medium text-muted">{user.email}</p>
-                  </div>
-                  <div className="my-1 border-t border-line" />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const signedOut = await onSignOut();
-                      if (signedOut) setAccountMenuOpen(false);
-                      else notify(t("auth.errorNetwork"), "error");
-                    }}
-                    className="flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
-                  >
-                    <LogOut className="h-4 w-4 text-muted" aria-hidden="true" />
-                    {t("auth.signOut")}
-                  </button>
-                </div>
-              ) : null}
+              {accountMenu("end")}
             </div>
           </div>
         </div>

@@ -7,8 +7,14 @@ import { cx } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
 import { LOCALE_COOKIE, LOCALE_META, switchLocalePath } from "@/lib/i18n/config";
 
-/** Pill button that swaps the locale prefix of the current URL and remembers the choice. */
-export function LanguageSwitcher({ className }: { className?: string }) {
+/** Link that swaps the locale prefix of the current URL and remembers the choice. */
+export function LanguageSwitcher({
+  className,
+  variant = "pill",
+}: {
+  className?: string;
+  variant?: "pill" | "menu";
+}) {
   const { locale, t } = useI18n();
   const pathname = usePathname() ?? "/";
   const target = locale === "fa" ? "en" : "fa";
@@ -32,12 +38,22 @@ export function LanguageSwitcher({ className }: { className?: string }) {
       aria-label={label}
       title={label}
       className={cx(
-        "inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-white/60 bg-cream/90 px-3 text-[12px] font-bold text-ink shadow-[0_10px_28px_-16px_rgba(28,42,36,0.45)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+        variant === "menu"
+          ? "flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+          : "inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-white/60 bg-cream/90 px-3 text-[12px] font-bold text-ink shadow-[0_10px_28px_-16px_rgba(28,42,36,0.45)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
         className,
       )}
     >
-      <Languages className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-      <span className="hidden sm:inline">{meta.nativeLabel}</span>
+      <Languages
+        className={cx("h-4 w-4 shrink-0", variant === "menu" && "text-muted")}
+        strokeWidth={2.2}
+        aria-hidden="true"
+      />
+      {variant === "menu" ? (
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+      ) : (
+        <span className="hidden sm:inline">{meta.nativeLabel}</span>
+      )}
     </Link>
   );
 }

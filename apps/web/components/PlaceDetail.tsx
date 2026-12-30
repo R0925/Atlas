@@ -362,14 +362,14 @@ export function PlaceDetail({
         <div className="mt-4">
           <div className="flex items-center justify-between">
             <span className="atlas-label">{t("detail.fieldNotes")}</span>
-            <button
+            {/* <button
               type="button"
               onClick={onEdit}
               className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-bold text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
             >
               <Pencil className="h-2.5 w-2.5" strokeWidth={2.5} />
               {t("detail.edit")}
-            </button>
+            </button> */}
           </div>
           <NotesView
             notes={place.notes}
@@ -442,12 +442,12 @@ export function PlaceDetail({
           </div>
 
           {imageError ? (
-            <p className="mt-2 rounded-xl border border-coral/25 bg-coral/[0.07] px-3 py-2 text-[10.5px] font-semibold leading-relaxed text-[#9F4031]" role="alert">
+            <p className="mt-2 rounded-xl border border-coral/25 bg-coral/[0.07] px-3 py-2 text-[10.5px] font-semibold leading-relaxed text-danger" role="alert">
               {imageError}
             </p>
           ) : null}
           {videoError ? (
-            <p className="mt-2 rounded-xl border border-coral/25 bg-coral/[0.07] px-3 py-2 text-[10.5px] font-semibold leading-relaxed text-[#9F4031]" role="alert">
+            <p className="mt-2 rounded-xl border border-coral/25 bg-coral/[0.07] px-3 py-2 text-[10.5px] font-semibold leading-relaxed text-danger" role="alert">
               {videoError}
             </p>
           ) : null}
@@ -584,7 +584,7 @@ export function PlaceDetail({
                 type="button"
                 onClick={() => void removePlace()}
                 disabled={busy}
-                className="flex-1 rounded-xl bg-coral px-3 py-2 text-[12px] font-bold text-white transition-colors hover:bg-[#cf513a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70"
+                className="flex-1 rounded-xl bg-coral px-3 py-2 text-[12px] font-bold text-white transition-colors hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70"
               >
                 {pending === "delete" ? t("detail.removing") : t("detail.removePlace")}
               </button>

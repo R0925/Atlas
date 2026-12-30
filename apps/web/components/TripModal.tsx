@@ -575,7 +575,7 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
             </div>
 
             {formError ? (
-              <p role="alert" className="rounded-xl border border-coral/25 bg-coral/[0.07] px-3.5 py-2.5 text-[12.5px] font-semibold leading-relaxed text-[#A3442F]">
+              <p role="alert" className="rounded-xl border border-coral/25 bg-coral/[0.07] px-3.5 py-2.5 text-[12.5px] font-semibold leading-relaxed text-danger">
                 {formError}
               </p>
             ) : null}
@@ -593,7 +593,7 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-w-[132px] items-center justify-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-[12.5px] font-bold text-white shadow-[0_12px_24px_-14px_rgba(226,99,74,0.9)] transition-all duration-200 hover:-translate-y-px hover:bg-[#cf513a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0"
+              className="inline-flex min-w-[132px] items-center justify-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-[12.5px] font-bold text-white shadow-[0_12px_24px_-14px_rgba(226,99,74,0.9)] transition-all duration-200 hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0"
             >
               {submitting ? (
                 <>

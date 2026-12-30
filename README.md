@@ -9,6 +9,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 - **Interactive map** — Leaflet with OpenStreetMap tiles, colour-coded pins per category, a label on the selected pin, fly-to animation, “fit all places”, and browser geolocation.
 - **Add places three ways** — search a destination with autocomplete (OpenStreetMap Nominatim, proxied and cached by the API), type the details by hand, or enter **pin-drop mode** and click straight on the map.
 - **Full journal workflow** — switch status (Dreaming / Planning / Visited), set a 1–5 star rating (cleared automatically when a place is not visited), write structured field notes (titles, headings, paragraphs, bulleted/numbered lists, checklists, and quotes) up to 10,000 characters, attach up to 24 photos and 12 videos per place in a gallery, edit anything, and delete with a confirmation step.
+- **Themes** — switch the whole app between **Atlas Classic** and **Cozy Vintage** from the top bar (including the sign-in screen). The choice is saved in the `atlas.theme` cookie and applied before first paint.
 - **Find and filter** — free-text search across names, countries, and notes, status segments with counts, category chips, and a combined empty state with a “clear filters” shortcut.
 - **Trips & chapters** — group places into named, optionally dated chapters with notes and a cover photo chosen from any stop's gallery. Reorder the route stops, see stop/visited/distance totals and a timeline, and view the chapter's route drawn across the map.
 - **Stats at a glance** — total places, countries, visited count, and average rating.
@@ -68,15 +69,18 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       │   ├── AtlasDatePicker.tsx # Gregorian/LTR and Jalali/RTL date picker
 │       │   ├── TripCover.tsx    # chapter cover photo with gradient fallback
 │       │   ├── LanguageSwitcher.tsx
+│       │   ├── ThemeSwitcher.tsx
 │       │   ├── CategoryIcon.tsx
 │       │   └── BrandMark.tsx
 │       ├── lib
 │       │   ├── i18n/            # config + Accept-Language parser, translate helpers, en/fa dictionaries, client provider
+│       │   ├── theme/           # client ThemeProvider (cookie persistence + data-theme)
+│       │   ├── themes.ts        # theme registry, metadata, swatches, cookie parser
 │       │   ├── auth.ts          # same-origin session/sign-in/sign-up/sign-out client
 │       │   ├── sheet.ts         # mobile drawer snap heights + flick/nearest snap selection
 │       │   ├── useSheetDrawer.ts # pointer-driven drawer state, writes --atlas-sheet-height
 │       │   ├── api.ts, calendar.ts, format.ts, notes.ts, errors.ts, validation.ts, ui.ts
-│       ├── tests                # 66 Vitest tests (auth, i18n, formatting, calendar, notes, API client, drawer snaps)
+│       ├── tests                # 69 Vitest tests (auth, i18n, themes, formatting, calendar, notes, API client, drawer snaps)
 │       └── next.config.ts       # /backend/* → API_URL rewrite, globalNotFound
 └── packages
     └── shared                   # @atlas/shared (compiled to dist/ with tsc)
@@ -221,7 +225,8 @@ Deleting a place removes it from every chapter and clears covers that used it; d
 4. `AuthGate` uses Better Auth's email/password endpoints and an HttpOnly session cookie; `AtlasApp` receives the authenticated account and owns filters, selection, pin-drop mode, modal state, and toasts.
 5. Place API routes require a valid session. `MongoPlaceRepository.forUser(userId)` gives each request a store scoped to that user, and the Mongo queries include `userId` so guessing another place ID never grants access. The public geocoder returns destination suggestions only.
 6. `MapView` is loaded dynamically with `ssr: false` because Leaflet needs `window`. Pins are `divIcon`s built from the category icons; clicking a pin or a sidebar card selects the place and flies the map to it. Selecting a chapter draws its ordered stops as a two-tone polyline and frames the route; the chapter panel lists the same stops as a numbered timeline with visited/distance totals.
-7. Better Auth stores users/password hashes/sessions in MongoDB. User place and trip documents are stored in the same database with a user ID and unique `(userId, id)` indexes. On signup the first account atomically claims the legacy import marker and receives the old JSON places; later accounts start empty. The legacy file is read-only and stays on disk. Photo and video binaries live in separate GridFS buckets (`placeImages` and `placeVideos`), with user and place ownership metadata checked on every list, read, and delete. Media responses support single byte-range requests so videos can seek.
+7. **Themes** are CSS custom properties keyed by `data-theme` on `<html>`. `lib/themes.ts` is the registry (ids, labels, swatches, browser color); `app/globals.css` defines the palette and effect tokens (body background, map tint, stage, trip-cover gradient) for each theme. The server layout reads the `atlas.theme` cookie so the right theme is present before hydration, and the client `ThemeProvider` updates the cookie and `data-theme` when the switcher changes it.
+8. Better Auth stores users/password hashes/sessions in MongoDB. User place and trip documents are stored in the same database with a user ID and unique `(userId, id)` indexes. On signup the first account atomically claims the legacy import marker and receives the old JSON places; later accounts start empty. The legacy file is read-only and stays on disk. Photo and video binaries live in separate GridFS buckets (`placeImages` and `placeVideos`), with user and place ownership metadata checked on every list, read, and delete. Media responses support single byte-range requests so videos can seek.
 
 ## Testing
 
@@ -231,7 +236,7 @@ pnpm test
 
 - `apps/api/tests/api.test.ts` — tests covering session-required routes, user isolation, photo and video gallery upload/read/delete (including video range requests), place and chapter CRUD, chapter cover/place cleanup, validation, filtering, stats, persistence, geocoding, and error envelopes. Tests run against the Hono app in-process with an in-memory store.
 - `apps/api/tests/geocode.test.ts` — 1 test checking that `accept-language` reaches Nominatim and that cache entries are kept separate per language.
-- `apps/web/tests/` — 66 tests, including `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `format.test.ts` (including trip sorting, duration, and route distance helpers), `calendar.test.ts` (Gregorian/Jalali conversion round-trips), `notes.test.ts` (block parsing, serialization, and checklist toggles), `api.test.ts` (including photo/video multipart and trip requests), and `sheet.test.ts`.
+- `apps/web/tests/` — 69 tests, including `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `themes.test.ts` (default/cookie theme resolution and registry metadata), `format.test.ts` (including trip sorting, duration, and route distance helpers), `calendar.test.ts` (Gregorian/Jalali conversion round-trips), `notes.test.ts` (block parsing, serialization, and checklist toggles), `api.test.ts` (including photo/video multipart and trip requests), and `sheet.test.ts`.
 
 Browser flows (sign up, sign in/out, private per-user journals, first-account legacy import, CRUD, filters, pin-drop mode, language switching, desktop/mobile LTR and RTL, and the mobile drawer's drag/tap/scroll behaviour) were verified manually in headless Chrome. Photo and video upload/list/read/delete and cross-user isolation were verified against MongoDB/GridFS, along with trip CRUD, cover cleanup, and per-user trip isolation. Password reset and email verification are not enabled because no mail service is configured.
 
@@ -241,4 +246,5 @@ Browser flows (sign up, sign in/out, private per-user journals, first-account le
 - **Map tiles** come from OpenStreetMap’s standard tile servers, which are fine for development and light personal use. Point `TileLayer` in `MapView.tsx` at a commercial provider (Mapbox, MapTiler, Stadia, CARTO, …) before running real traffic.
 - **Geocoding** uses the public Nominatim service through the API, with an in-memory cache of the 100 most recent searches per language. It requires outbound network access; when it is unavailable the app falls back to manual coordinates or dropping a pin. Review [Nominatim’s usage policy](https://operations.osmfoundation.org/policies/nominatim/) for anything beyond personal use.
 - **Languages** are English and Persian. The UI chrome is translated; seeded and user-entered place content (names, countries, notes) is shown as stored. Adding a language means adding a dictionary in `lib/i18n/dictionaries/`, a `LOCALE_META` entry, and (if it is RTL) checking the mirrored utilities.
+- **Themes** are Atlas Classic (default) and Cozy Vintage. To add another theme, add its id and metadata to `lib/themes.ts`, add the `theme.<id>.label` and `theme.<id>.description` keys to both dictionaries, and add a `:root[data-theme="<id>"]` block in `app/globals.css` overriding the shared color/effect tokens. The switcher, cookie persistence, and theme picker update automatically.
 - **MongoDB availability.** The API requires MongoDB to be running. Use a managed MongoDB service or configure backups before hosting anything important; the legacy JSON is preserved as an import source but is not kept in sync after migration.

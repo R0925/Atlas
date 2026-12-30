@@ -272,7 +272,7 @@ export default function MapView({
   return (
     <div
       className={cx(
-        "relative h-full w-full overflow-hidden bg-[#e6dfd2] lg:rounded-[26px] lg:shadow-[0_18px_50px_-28px_rgba(28,42,36,0.45)] lg:ring-1 lg:ring-ink/10",
+        "relative h-full w-full overflow-hidden bg-paper lg:rounded-[26px] lg:shadow-[0_18px_50px_-28px_rgba(28,42,36,0.45)] lg:ring-1 lg:ring-ink/10",
         pinMode && "atlas-map-pinning",
       )}
     >

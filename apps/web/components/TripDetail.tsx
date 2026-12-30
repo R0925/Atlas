@@ -226,7 +226,7 @@ export function TripDetail({ trip, stops, onClose, onEdit, onDelete, onSelectPla
                 type="button"
                 onClick={() => void removeTrip()}
                 disabled={deleting}
-                className="flex-1 rounded-xl bg-coral px-3 py-2 text-[12px] font-bold text-white transition-colors hover:bg-[#cf513a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70"
+                className="flex-1 rounded-xl bg-coral px-3 py-2 text-[12px] font-bold text-white transition-colors hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70"
               >
                 {deleting ? t("trip.removing") : t("trip.remove")}
               </button>
