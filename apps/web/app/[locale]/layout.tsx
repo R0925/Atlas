@@ -11,6 +11,7 @@ import { I18nProvider } from "@/lib/i18n/client";
 import { isLocale, LOCALE_META, LOCALES } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { ThemeProvider } from "@/lib/theme/client";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { preferredTheme, THEME_COOKIE } from "@/lib/themes";
 
 interface LocaleLayoutProps {
@@ -52,6 +53,18 @@ export async function generateMetadata({ params }: Pick<LocaleLayoutProps, "para
       locale: LOCALE_META[locale].intlLocale.replace("-", "_"),
       type: "website",
     },
+    appleWebApp: {
+      capable: true,
+      title: "Atlas",
+      statusBarStyle: "default",
+    },
+    icons: {
+      icon: [
+        { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+        { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      ],
+      apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    },
   };
 }
 
@@ -78,6 +91,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
           <I18nProvider locale={locale} dictionary={dictionary}>
             {children}
           </I18nProvider>
+          <ServiceWorkerRegister />
         </ThemeProvider>
       </body>
     </html>

@@ -17,6 +17,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 - **Private accounts** — sign up and sign in with a name, email, and password, or use Google when OAuth credentials are configured. Better Auth stores password hashes and sessions in MongoDB; every place API request is scoped to the signed-in user, and logged-out visitors never receive journal data.
 - **Works on phones and desktops** — on small screens the map goes full-bleed and the sidebar becomes a draggable bottom-sheet drawer with three snap points (peek, mid, expanded). Drag the handle, tap it, or use the keyboard to uncover more of the map or more of the list; the detail view becomes a sheet as well.
 - **English and Persian, with full RTL** — every route lives under `/en` or `/fa`, and a language pill in the top bar switches between them. Persian mirrors the whole layout (sidebar, map tools, detail sheet, modal, toasts), uses Persian digits, the Solar Hijri calendar for dates, and sends `lang=fa` to destination search so suggestions come back in Persian. The choice is remembered in a cookie; visiting `/` redirects to the preferred language (cookie first, then `Accept-Language`, default English).
+- **Installable PWA & Android-ready TWA** — a web manifest, maskable icons, offline fallback page, production service worker, and Digital Asset Links endpoint are included so Atlas can be installed as a PWA or packaged as a Trusted Web Activity for Android stores.
 - **MongoDB-backed private journals** — new accounts start empty. The first account receives the existing `apps/api/data/places.json` places (including your additions); the importer reads that file without changing or deleting it.
 
 ## Tech stack
@@ -52,6 +53,8 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │   └── web                      # Next.js App Router frontend (port 3000)
 │       ├── app
 │       │   ├── [locale]         # root layout (lang/dir, fonts, provider, metadata), page, loading, not-found, [...rest]
+│       │   ├── api/assetlinks/route.ts # serves /.well-known/assetlinks.json for Android TWA verification
+│       │   ├── manifest.ts      # web app manifest (standalone display, icons, theme colors)
 │       │   ├── global-not-found.tsx  # bilingual 404 for paths outside a locale
 │       │   ├── globals.css      # theme, LTR/RTL adjustments, Leaflet overrides
 │       │   └── icon.svg
@@ -71,6 +74,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       │   ├── AtlasDatePicker.tsx # Gregorian/LTR and Jalali/RTL date picker
 │       │   ├── TripCover.tsx    # chapter cover photo with gradient fallback
 │       │   ├── LanguageSwitcher.tsx
+│       │   ├── ServiceWorkerRegister.tsx # registers /sw.js in production
 │       │   ├── ThemeSwitcher.tsx
 │       │   ├── CategoryIcon.tsx
 │       │   └── BrandMark.tsx
@@ -82,9 +86,13 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       │   ├── sheet.ts         # mobile drawer snap heights + flick/nearest snap selection
 │       │   ├── useSheetDrawer.ts # pointer-driven drawer state, writes --atlas-sheet-height
 │       │   ├── timeline.ts      # chronological journal grouping, month/day formatting, note excerpts
-│       │   ├── api.ts, calendar.ts, format.ts, notes.ts, errors.ts, validation.ts, ui.ts
-│       ├── tests                # 74 Vitest tests (auth, i18n, themes, formatting, timeline, calendar, notes, API client, drawer snaps)
-│       └── next.config.ts       # /backend/* → API_URL rewrite, globalNotFound
+│       │   ├── api.ts, assetlinks.ts, calendar.ts, format.ts, notes.ts, errors.ts, validation.ts, ui.ts
+│       ├── public
+│       │   ├── icons/           # 192/512 PWA icons + maskable icon + Apple touch icon
+│       │   ├── offline.html     # bilingual offline fallback
+│       │   └── sw.js            # single-purpose service worker (static assets + offline page)
+│       ├── tests                # 77 Vitest tests (auth, i18n, themes, formatting, timeline, calendar, notes, API client, drawer snaps, PWA asset links)
+│       └── next.config.ts       # assetlinks + /backend/* → API_URL rewrites, globalNotFound
 └── packages
     └── shared                   # @atlas/shared (compiled to dist/ with tsc)
 ```
@@ -114,6 +122,26 @@ pnpm start
 ```
 
 `pnpm start` runs Turbo's `start` task for the API (`node dist/start.js`, production mode) and the web app (`next start`), and depends on `build`. Set `BETTER_AUTH_SECRET` to a random value before starting, and set `API_URL` **before** `pnpm build` if the API does not live at `http://localhost:4000`.
+
+## PWA and Android TWA
+
+Atlas ships with a web manifest at `/manifest.webmanifest`, PNG icons in `apps/web/public/icons/`, an offline fallback at `/offline.html`, and a service worker at `/sw.js`. The worker only caches public static assets, icons, the manifest, and the offline page; authenticated pages, `/api/*`, `/backend/*`, media, and range requests always go to the network so private journal content never comes from a shared cache. `ServiceWorkerRegister` registers it only in production builds.
+
+To publish as a Trusted Web Activity:
+
+1. Deploy the web app and API over HTTPS with production env values (`API_URL`, `WEB_ORIGIN`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`) and update the Google OAuth redirect URI if Google sign-in is enabled.
+2. Confirm `/manifest.webmanifest`, `/sw.js`, `/offline.html`, and all icons load from the production domain.
+3. Set `ANDROID_PACKAGE_NAME` (for example `com.atlas.journal`) and `ANDROID_SHA256_CERT_FINGERPRINTS` in the web deployment environment. Use the Play App Signing SHA-256 fingerprint from Play Console → App integrity; comma-separate extra fingerprints such as a local upload key if needed.
+4. Verify `https://your-domain/.well-known/assetlinks.json` returns the expected package name and fingerprints. The file is generated by `apps/web/app/api/assetlinks/route.ts` and exposed through a Next.js rewrite; it returns `[]` until at least one valid fingerprint is configured.
+5. Package the app with Bubblewrap (Java and the Android SDK are required):
+
+```bash
+npx @bubblewrap/cli init --manifest https://your-domain/manifest.webmanifest
+# Answer the prompts: package ID, app name, signing key, icon paths, etc.
+npx @bubblewrap/cli build
+```
+
+Use the package ID from `ANDROID_PACKAGE_NAME`, keep display mode `standalone`, and point the launcher icon at `https://your-domain/icons/icon-512.png` (maskable icon at `https://your-domain/icons/maskable-512.png`). Upload the generated `.aab` to Google Play; for third-party Android stores use an APK build from the same project. Internal test the TWA on a real device and confirm it opens without browser chrome (if it shows a Custom Tab, recheck the Asset Links fingerprint and that the file is publicly reachable).
 
 ## Scripts
 
@@ -148,6 +176,8 @@ Copy `.env.example` to `.env` at the repo root to configure MongoDB and authenti
 | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` | API | unset | Optional Google OAuth credentials. Set both to show the Google sign-in button; authorize `{BETTER_AUTH_URL}/api/auth/callback/google` in Google Cloud |
 | `API_URL` | Web (rewrite) | `http://localhost:4000` | Upstream API for `/backend/*`; baked into the build for production |
 | `NEXT_PUBLIC_API_BASE` | Web (browser) | `/backend` | Same-origin base URL for browser API/auth calls; set in `apps/web/.env.local` only if not using the proxy |
+| `ANDROID_PACKAGE_NAME` | Web (asset links) | `com.atlas.journal` | Android package ID used in `/.well-known/assetlinks.json` |
+| `ANDROID_SHA256_CERT_FINGERPRINTS` | Web (asset links) | unset | Comma-separated SHA-256 signing certificate fingerprints for TWA verification |
 
 Env files are read in this order: real environment variables, then `apps/api/.env` (API only) or `apps/web/.env.local` (Next.js standard), then the root `.env`. `NEXT_PUBLIC_API_BASE` should not be put in the root `.env`, because Next.js inlines `NEXT_PUBLIC_*` variables from the web app's own env files at build time.
 
@@ -239,7 +269,7 @@ pnpm test
 
 - `apps/api/tests/api.test.ts` — tests covering session-required routes, user isolation, photo and video gallery upload/read/delete (including video range requests), place and chapter CRUD, chapter cover/place cleanup, validation, filtering, stats, persistence, geocoding, and error envelopes. Tests run against the Hono app in-process with an in-memory store.
 - `apps/api/tests/geocode.test.ts` — 1 test checking that `accept-language` reaches Nominatim and that cache entries are kept separate per language.
-- `apps/web/tests/` — 74 tests, including `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `themes.test.ts` (default/cookie theme resolution and registry metadata), `timeline.test.ts` (month grouping, chapter date fallback, locale labels, note excerpts), `format.test.ts` (including trip sorting, duration, and route distance helpers), `calendar.test.ts` (Gregorian/Jalali conversion round-trips), `notes.test.ts` (block parsing, serialization, and checklist toggles), `api.test.ts` (including photo/video multipart and trip requests), and `sheet.test.ts`.
+- `apps/web/tests/` — 77 tests, including `pwa.test.ts` (Android Asset Links generation), `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `themes.test.ts` (default/cookie theme resolution and registry metadata), `timeline.test.ts` (month grouping, chapter date fallback, locale labels, note excerpts), `format.test.ts` (including trip sorting, duration, and route distance helpers), `calendar.test.ts` (Gregorian/Jalali conversion round-trips), `notes.test.ts` (block parsing, serialization, and checklist toggles), `api.test.ts` (including photo/video multipart and trip requests), and `sheet.test.ts`.
 
 Browser flows (sign up, sign in/out, private per-user journals, first-account legacy import, CRUD, filters, pin-drop mode, language switching, desktop/mobile LTR and RTL, and the mobile drawer's drag/tap/scroll behaviour) were verified manually in headless Chrome. Photo and video upload/list/read/delete and cross-user isolation were verified against MongoDB/GridFS, along with trip CRUD, cover cleanup, and per-user trip isolation. Password reset and email verification are not enabled because no mail service is configured.
 
@@ -247,6 +277,7 @@ Browser flows (sign up, sign in/out, private per-user journals, first-account le
 
 - **Accounts** use Better Auth with password hashing and expiring database-backed sessions; Google OAuth is optional. Configure a Google OAuth Web client and authorize `{BETTER_AUTH_URL}/api/auth/callback/google` (locally: `http://localhost:4000/api/auth/callback/google`). Email verification and password-reset flows are not enabled until an email delivery service is configured. Use HTTPS and a strong `BETTER_AUTH_SECRET` in production.
 - **Map tiles** come from OpenStreetMap’s standard tile servers, which are fine for development and light personal use. Point `TileLayer` in `MapView.tsx` at a commercial provider (Mapbox, MapTiler, Stadia, CARTO, …) before running real traffic.
+- **PWA/TWA limits.** The service worker provides an offline fallback page rather than offline journal editing; creating places and loading media require a connection. TWA verification requires HTTPS, a publicly reachable `/.well-known/assetlinks.json`, and a matching signing fingerprint. Devices without a TWA-capable browser fall back to a Custom Tab.
 - **Geocoding** uses the public Nominatim service through the API, with an in-memory cache of the 100 most recent searches per language. It requires outbound network access; when it is unavailable the app falls back to manual coordinates or dropping a pin. Review [Nominatim’s usage policy](https://operations.osmfoundation.org/policies/nominatim/) for anything beyond personal use.
 - **Categories** are city, culture, nature (including beaches and mountains), food, fun (bowling, billiards, hangouts, and friends' homes), and stay (hotels, cabins, and camping). Places saved with the old beach/mountain categories are read as nature; the legacy JSON import file is never modified.
 - **Languages** are English and Persian. The UI chrome is translated; seeded and user-entered place content (names, countries, notes) is shown as stored. Adding a language means adding a dictionary in `lib/i18n/dictionaries/`, a `LOCALE_META` entry, and (if it is RTL) checking the mirrored utilities.

@@ -26,6 +26,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: "/.well-known/assetlinks.json",
+        destination: "/api/assetlinks",
+      },
+      {
         source: "/backend/:path*",
         destination: `${apiUrl}/:path*`,
       },
