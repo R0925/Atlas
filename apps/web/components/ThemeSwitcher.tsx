@@ -19,18 +19,25 @@ export function ThemeSwitcher({
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (variant !== "popover" || !open) return;
+    const frame = window.requestAnimationFrame(() => menuRef.current?.focus());
     function handlePointer(event: MouseEvent) {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     }
     function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     }
     document.addEventListener("mousedown", handlePointer);
     document.addEventListener("keydown", handleKey);
     return () => {
+      window.cancelAnimationFrame(frame);
       document.removeEventListener("mousedown", handlePointer);
       document.removeEventListener("keydown", handleKey);
     };
@@ -93,6 +100,7 @@ export function ThemeSwitcher({
     <div ref={rootRef} className="relative">
       <button
         type="button"
+        ref={triggerRef}
         onClick={() => setOpen((value) => !value)}
         aria-label={label}
         title={label}
@@ -108,16 +116,28 @@ export function ThemeSwitcher({
       </button>
 
       {open ? (
-        <div
-          role="menu"
-          aria-label={t("theme.menu")}
-          className="absolute end-0 top-[calc(100%+8px)] z-[1200] w-[280px] rounded-2xl border border-line bg-cream p-2.5 shadow-[0_20px_50px_-24px_rgba(28,42,36,0.55)]"
-        >
-          <p className="px-2 pb-1.5 pt-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted">
-            {t("theme.menu")}
-          </p>
-          {options}
-        </div>
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => {
+              setOpen(false);
+              triggerRef.current?.focus();
+            }}
+            className="atlas-backdrop fixed inset-0 z-[1100] bg-ink/15 backdrop-blur-[2px]"
+          />
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={t("theme.menu")}
+            tabIndex={-1}
+            className="atlas-menu absolute end-0 top-[calc(100%+8px)] z-[1200] w-[280px] origin-top rounded-2xl border border-line bg-cream p-2.5 shadow-[0_20px_50px_-24px_rgba(28,42,36,0.55)] focus:outline-none"
+          >
+            <p className="px-2 pb-1.5 pt-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted">
+              {t("theme.menu")}
+            </p>
+            {options}
+          </div>
+        </>
       ) : null}
     </div>
   );

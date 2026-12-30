@@ -116,6 +116,8 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
   const [modal, setModal] = useState<PlaceModalState | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const focusNonce = useRef(0);
 
   const stats = useMemo(() => calculateStats(places), [places]);
@@ -230,6 +232,48 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
       cancelled = true;
     };
   }, [initialPlaces, t]);
+
+  /* Focus the account menu while open, close on Escape, and keep focus inside it. */
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const frame = window.requestAnimationFrame(() => accountMenuRef.current?.focus());
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setAccountMenuOpen(false);
+        accountTriggerRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const menu = accountMenuRef.current;
+      if (!menu) return;
+      const items = Array.from(
+        menu.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      ).filter((item) => item.offsetParent !== null);
+      if (items.length === 0) {
+        event.preventDefault();
+        menu.focus();
+        return;
+      }
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === menu)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   /* Escape leaves pin-drop mode. */
   useEffect(() => {
@@ -479,37 +523,53 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
           countries: count(stats.countries, "common.countryCount.one", "common.countryCount.other"),
         });
 
-  function accountMenu(alignment: "start" | "end") {
+  function toggleAccountMenu(trigger: HTMLButtonElement) {
+    accountTriggerRef.current = trigger;
+    setAccountMenuOpen((open) => !open);
+  }
+
+  function accountMenu() {
     if (!accountMenuOpen) return null;
     return (
-      <div
-        className={cx(
-          "atlas-scroll absolute top-[calc(100%+8px)] z-[1600] max-h-[min(72dvh,460px)] w-[272px] overflow-y-auto rounded-2xl border border-line bg-cream p-2.5 shadow-[0_20px_50px_-24px_rgba(28,42,36,0.55)]",
-          alignment === "start" ? "start-0" : "end-0",
-        )}
-      >
-        <div className="truncate px-2.5 py-2">
-          <p className="truncate text-[13px] font-extrabold text-ink">{user.name}</p>
-          <p className="truncate text-[11px] font-medium text-muted">{user.email}</p>
-        </div>
-        <div className="my-1 border-t border-line" />
-        <ThemeSwitcher variant="inline" />
-        <div className="my-1 border-t border-line" />
-        <LanguageSwitcher variant="menu" />
-        <div className="my-1 border-t border-line" />
-        <button
-          type="button"
-          onClick={async () => {
-            const signedOut = await onSignOut();
-            if (signedOut) setAccountMenuOpen(false);
-            else notify(t("auth.errorNetwork"), "error");
+      <>
+        <div
+          aria-hidden="true"
+          onClick={() => {
+            setAccountMenuOpen(false);
+            accountTriggerRef.current?.focus();
           }}
-          className="flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+          className="atlas-backdrop pointer-events-auto fixed inset-0 z-[1500] bg-ink/15 backdrop-blur-[2px]"
+        />
+        <div
+          ref={accountMenuRef}
+          role="menu"
+          aria-label={t("auth.accountMenu")}
+          tabIndex={-1}
+          className="atlas-scroll atlas-menu pointer-events-auto absolute top-[60px] start-3 z-[1600] max-h-[min(72dvh,460px)] w-[272px] overflow-y-auto rounded-2xl border border-line bg-cream p-2.5 shadow-[0_20px_50px_-24px_rgba(28,42,36,0.55)] focus:outline-none lg:end-7 lg:start-auto lg:top-[76px]"
         >
-          <LogOut className="h-4 w-4 text-muted" aria-hidden="true" />
-          {t("auth.signOut")}
-        </button>
-      </div>
+          <div className="truncate px-2.5 py-2">
+            <p className="truncate text-[13px] font-extrabold text-ink">{user.name}</p>
+            <p className="truncate text-[11px] font-medium text-muted">{user.email}</p>
+          </div>
+          <div className="my-1 border-t border-line" />
+          <ThemeSwitcher variant="inline" />
+          <div className="my-1 border-t border-line" />
+          <LanguageSwitcher variant="menu" />
+          <div className="my-1 border-t border-line" />
+          <button
+            type="button"
+            onClick={async () => {
+              const signedOut = await onSignOut();
+              if (signedOut) setAccountMenuOpen(false);
+              else notify(t("auth.errorNetwork"), "error");
+            }}
+            className="flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+          >
+            <LogOut className="h-4 w-4 text-muted" aria-hidden="true" />
+            {t("auth.signOut")}
+          </button>
+        </div>
+      </>
     );
   }
 
@@ -565,7 +625,8 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
           <div className="pointer-events-auto relative flex items-center lg:hidden">
             <button
               type="button"
-              onClick={() => setAccountMenuOpen((open) => !open)}
+              data-account-menu-trigger
+              onClick={(event) => toggleAccountMenu(event.currentTarget)}
               aria-label={t("auth.accountMenu")}
               aria-haspopup="menu"
               aria-expanded={accountMenuOpen}
@@ -576,7 +637,6 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
                 Atlas<span className="text-coral">.</span>
               </span>
             </button>
-            {accountMenu("start")}
           </div>
 
           <div className="pointer-events-auto hidden items-center gap-2 rounded-full border border-white/60 bg-cream/85 px-3.5 py-2 shadow-[0_10px_28px_-16px_rgba(28,42,36,0.45)] backdrop-blur-md lg:flex">
@@ -617,7 +677,8 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
             <div className="relative hidden lg:block">
               <button
                 type="button"
-                onClick={() => setAccountMenuOpen((open) => !open)}
+                data-account-menu-trigger
+                onClick={(event) => toggleAccountMenu(event.currentTarget)}
                 aria-label={t("auth.accountMenu")}
                 aria-haspopup="menu"
                 aria-expanded={accountMenuOpen}
@@ -626,9 +687,9 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
               >
                 <UserRound className="h-4 w-4" strokeWidth={2.2} />
               </button>
-              {accountMenu("end")}
             </div>
           </div>
+          {accountMenu()}
         </div>
 
         {/* Pin mode instructions */}

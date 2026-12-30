@@ -64,6 +64,12 @@ interface SidebarProps {
   onClearFilters: () => void;
 }
 
+/** Offset for a sliding pill inside a p-1 / gap-1 segmented control. */
+function indicatorTransform(index: number, dir: "ltr" | "rtl"): string {
+  if (index === 0) return "0px";
+  return `calc(${dir === "rtl" ? "-" : ""}${index * 100}% ${dir === "rtl" ? "-" : "+"} ${index * 4}px)`;
+}
+
 function Stat({ value, label, accent }: { value: string; label: string; accent?: boolean }) {
   return (
     <div className="flex flex-col items-center gap-1.5 px-1">
@@ -264,7 +270,7 @@ export function Sidebar({
   onRetryTrips,
   onClearFilters,
 }: SidebarProps) {
-  const { t, formatNumber, formatRating } = useI18n();
+  const { t, dir, formatNumber, formatRating } = useI18n();
   const stats = useMemo(() => calculateStats(places), [places]);
   const statusCounts: Record<PlaceStatus | "all", number> = {
     all: stats.total,
@@ -275,6 +281,9 @@ export function Sidebar({
 
   const peeked = sheetSnap === "peek";
   const handleLabel = t(sheetSnap === "expanded" ? "sidebar.sheetShowMap" : "sidebar.sheetShowMore");
+  const tabs = ["places", "trips", "timeline"] as const;
+  const activeTabIndex = Math.max(0, tabs.indexOf(activeTab));
+  const activeStatusIndex = status === "all" ? 0 : STATUS_KEYS.indexOf(status) + 1;
 
   return (
     <aside
@@ -324,11 +333,16 @@ export function Sidebar({
 
         {/* Places / Chapters / Timeline tabs */}
         <div
-          className="mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1 lg:mt-4"
+          className="relative mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1 lg:mt-4"
           role="tablist"
           aria-label={t("sidebar.aria")}
         >
-          {(["places", "trips", "timeline"] as const).map((tab) => {
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-1 start-1 w-[calc((100%_-_1rem)/3)] rounded-xl bg-ink shadow-[0_6px_14px_-8px_rgba(28,42,36,0.8)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ transform: `translateX(${indicatorTransform(activeTabIndex, dir)})` }}
+          />
+          {tabs.map((tab) => {
             const active = activeTab === tab;
             const tabCount = tab === "places" ? places.length : tab === "trips" ? trips.length : places.length + trips.length;
             const Icon = tab === "places" ? Search : tab === "trips" ? BookOpen : TimelineIcon;
@@ -346,13 +360,13 @@ export function Sidebar({
                 aria-selected={active}
                 onClick={() => onTabChange(tab)}
                 className={cx(
-                  "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
-                  active ? "bg-ink text-cream shadow-[0_6px_14px_-8px_rgba(28,42,36,0.8)]" : "text-muted hover:bg-white/70 hover:text-ink",
+                  "relative z-10 flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[11.5px] font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                  active ? "text-cream" : "text-muted hover:bg-white/70 hover:text-ink",
                 )}
               >
                 <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" strokeWidth={2.3} aria-hidden="true" />
                 <span className="truncate">{label}</span>
-                <span className={cx("text-[10px] font-extrabold tabular-nums", active ? "text-cream/60" : "text-muted/55")}>
+                <span className={cx("text-[10px] font-extrabold tabular-nums transition-colors duration-200", active ? "text-cream/60" : "text-muted/55")}>
                   {formatNumber(tabCount)}
                 </span>
               </button>
@@ -391,10 +405,15 @@ export function Sidebar({
 
             {/* Status segmented control */}
             <div
-              className="mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1"
+              className="relative mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1"
               role="group"
               aria-label={t("sidebar.statusGroup")}
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-1 start-1 w-[calc((100%_-_1.25rem)/4)] rounded-xl bg-ink shadow-[0_6px_14px_-8px_rgba(28,42,36,0.8)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                style={{ transform: `translateX(${indicatorTransform(activeStatusIndex, dir)})` }}
+              />
               {(["all", ...STATUS_KEYS] as const).map((key) => {
                 const active = status === key;
                 const label = key === "all" ? t("sidebar.all") : t(`status.${key}.label`);
@@ -405,12 +424,12 @@ export function Sidebar({
                     onClick={() => onStatusChange(key)}
                     aria-pressed={active}
                     className={cx(
-                      "flex flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[12px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
-                      active ? "bg-ink text-cream shadow-[0_6px_14px_-8px_rgba(28,42,36,0.8)]" : "text-muted hover:bg-white/70 hover:text-ink",
+                      "relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[12px] font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                      active ? "text-cream" : "text-muted hover:bg-white/70 hover:text-ink",
                     )}
                   >
                     <span>{label}</span>
-                    <span className={cx("text-[10px] font-extrabold tabular-nums", active ? "text-cream/60" : "text-muted/55")}>
+                    <span className={cx("text-[10px] font-extrabold tabular-nums transition-colors duration-200", active ? "text-cream/60" : "text-muted/55")}>
                       {formatNumber(statusCounts[key])}
                     </span>
                   </button>
@@ -518,8 +537,9 @@ export function Sidebar({
 
       {/* Scrollable list */}
       <div
+        key={activeTab}
         inert={peeked}
-        className="atlas-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-0.5 sm:px-6 lg:px-7"
+        className="atlas-scroll atlas-tab-panel min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-0.5 sm:px-6 lg:px-7"
       >
         {activeTab === "places" ? (
           loading && places.length === 0 ? (
