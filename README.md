@@ -9,9 +9,10 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 - **Interactive map** — Leaflet with OpenStreetMap tiles, colour-coded pins per category, a label on the selected pin, fly-to animation, “fit all places”, and browser geolocation.
 - **Add places three ways** — search a destination with autocomplete (OpenStreetMap Nominatim, proxied and cached by the API), type the details by hand, or enter **pin-drop mode** and click straight on the map.
 - **Full journal workflow** — switch status (Dreaming / Planning / Visited), set a 1–5 star rating (cleared automatically when a place is not visited), write structured field notes (titles, headings, paragraphs, bulleted/numbered lists, checklists, and quotes) up to 10,000 characters, attach up to 24 photos and 12 videos per place in a gallery, edit anything, and delete with a confirmation step.
-- **Themes** — switch the whole app between **Atlas Classic** and **Cozy Vintage** from the top bar (including the sign-in screen). The choice is saved in the `atlas.theme` cookie and applied before first paint.
+- **Themes** — switch the whole app between **Atlas Classic** and **Cozy Vintage** from the profile menu (and the top bar on the sign-in screen). The choice is saved in the `atlas.theme` cookie and applied before first paint.
 - **Find and filter** — free-text search across names, countries, and notes, status segments with counts, category chips, and a combined empty state with a “clear filters” shortcut.
 - **Trips & chapters** — group places into named, optionally dated chapters with notes and a cover photo chosen from any stop's gallery. Reorder the route stops, see stop/visited/distance totals and a timeline, and view the chapter's route drawn across the map.
+- **Scrapbook timeline** — a chronological journal tab grouping places and chapters by month and year (in the active language's calendar), with paper-textured cards, tape/stamp accents, field-note excerpts, and one-tap jump to the matching place or chapter on the map.
 - **Stats at a glance** — total places, countries, visited count, and average rating.
 - **Private accounts** — sign up and sign in with a name, email, and password, or use Google when OAuth credentials are configured. Better Auth stores password hashes and sessions in MongoDB; every place API request is scoped to the signed-in user, and logged-out visitors never receive journal data.
 - **Works on phones and desktops** — on small screens the map goes full-bleed and the sidebar becomes a draggable bottom-sheet drawer with three snap points (peek, mid, expanded). Drag the handle, tap it, or use the keyboard to uncover more of the map or more of the list; the detail view becomes a sheet as well.
@@ -58,7 +59,8 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       ├── components
 │       │   ├── AtlasApp.tsx     # private journal UI: filters, selection, pin mode, modals, toasts
 │       │   ├── AuthGate.tsx     # localized sign-in/sign-up and session gate
-│       │   ├── Sidebar.tsx      # brand, stats, Places/Chapters tabs, filters, place and trip cards
+│       │   ├── Sidebar.tsx      # brand, stats, Places/Chapters/Timeline tabs, filters, place and trip cards
+│       │   ├── TimelineView.tsx # scrapbook-style month/year journal of places and chapters
 │       │   ├── MapView.tsx      # Leaflet map, markers, active route line, map tools (client-only, ssr: false)
 │       │   ├── PlaceDetail.tsx  # selected place panel: status, rating, notes, gallery, edit/delete
 │       │   ├── PlaceModal.tsx   # create/edit dialog with destination autocomplete
@@ -79,8 +81,9 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       │   ├── auth.ts          # same-origin session/sign-in/sign-up/sign-out client
 │       │   ├── sheet.ts         # mobile drawer snap heights + flick/nearest snap selection
 │       │   ├── useSheetDrawer.ts # pointer-driven drawer state, writes --atlas-sheet-height
+│       │   ├── timeline.ts      # chronological journal grouping, month/day formatting, note excerpts
 │       │   ├── api.ts, calendar.ts, format.ts, notes.ts, errors.ts, validation.ts, ui.ts
-│       ├── tests                # 69 Vitest tests (auth, i18n, themes, formatting, calendar, notes, API client, drawer snaps)
+│       ├── tests                # 74 Vitest tests (auth, i18n, themes, formatting, timeline, calendar, notes, API client, drawer snaps)
 │       └── next.config.ts       # /backend/* → API_URL rewrite, globalNotFound
 └── packages
     └── shared                   # @atlas/shared (compiled to dist/ with tsc)
@@ -236,7 +239,7 @@ pnpm test
 
 - `apps/api/tests/api.test.ts` — tests covering session-required routes, user isolation, photo and video gallery upload/read/delete (including video range requests), place and chapter CRUD, chapter cover/place cleanup, validation, filtering, stats, persistence, geocoding, and error envelopes. Tests run against the Hono app in-process with an in-memory store.
 - `apps/api/tests/geocode.test.ts` — 1 test checking that `accept-language` reaches Nominatim and that cache entries are kept separate per language.
-- `apps/web/tests/` — 69 tests, including `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `themes.test.ts` (default/cookie theme resolution and registry metadata), `format.test.ts` (including trip sorting, duration, and route distance helpers), `calendar.test.ts` (Gregorian/Jalali conversion round-trips), `notes.test.ts` (block parsing, serialization, and checklist toggles), `api.test.ts` (including photo/video multipart and trip requests), and `sheet.test.ts`.
+- `apps/web/tests/` — 74 tests, including `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `themes.test.ts` (default/cookie theme resolution and registry metadata), `timeline.test.ts` (month grouping, chapter date fallback, locale labels, note excerpts), `format.test.ts` (including trip sorting, duration, and route distance helpers), `calendar.test.ts` (Gregorian/Jalali conversion round-trips), `notes.test.ts` (block parsing, serialization, and checklist toggles), `api.test.ts` (including photo/video multipart and trip requests), and `sheet.test.ts`.
 
 Browser flows (sign up, sign in/out, private per-user journals, first-account legacy import, CRUD, filters, pin-drop mode, language switching, desktop/mobile LTR and RTL, and the mobile drawer's drag/tap/scroll behaviour) were verified manually in headless Chrome. Photo and video upload/list/read/delete and cross-user isolation were verified against MongoDB/GridFS, along with trip CRUD, cover cleanup, and per-user trip isolation. Password reset and email verification are not enabled because no mail service is configured.
 

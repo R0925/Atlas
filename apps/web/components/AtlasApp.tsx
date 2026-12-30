@@ -293,7 +293,6 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     setSelectedId(null);
     setTripModal(null);
     setSelectedTripId(trip.id);
-    setSidebarTab("trips");
     revealMap();
   }
 

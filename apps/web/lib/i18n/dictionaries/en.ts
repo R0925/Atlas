@@ -122,6 +122,8 @@ export const en = {
   "sidebar.tagline": "A field journal for places worth remembering.",
   "sidebar.tab.places": "Places",
   "sidebar.tab.trips": "Chapters",
+  "sidebar.tab.timeline": "Timeline",
+  "sidebar.timelineHeading": "Journal timeline",
   "sidebar.tripsHeading": "Your chapters",
   "sidebar.tripsErrorTitle": "Your chapters are out of reach",
   "sidebar.newTrip": "New chapter",
@@ -151,6 +153,14 @@ export const en = {
   "sidebar.emptyTitle": "A blank page",
   "sidebar.emptyBody":
     "Your atlas is waiting for its first pin. Add a place you've been — or one you can't stop thinking about.",
+
+  /* Timeline */
+  "timeline.aria": "Journal timeline",
+  "timeline.emptyTitle": "No journal entries yet",
+  "timeline.emptyBody": "Places you add and chapters you gather will appear here, month by month.",
+  "timeline.entriesCount.one": "{count} entry",
+  "timeline.entriesCount.other": "{count} entries",
+  "timeline.countSummary": "{count} journal entries in your timeline",
 
   /* Categories */
   "category.beach.label": "Beach escape",

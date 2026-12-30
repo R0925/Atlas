@@ -11,9 +11,21 @@ import {
   type PlaceStatus,
   type Trip,
 } from "@atlas/shared";
-import { BookOpen, CalendarDays, CloudOff, Plus, RotateCcw, Search, Star, WifiOff, X } from "lucide-react";
+import {
+  BookOpen,
+  CalendarDays,
+  CloudOff,
+  Plus,
+  RotateCcw,
+  Search,
+  Star,
+  Timeline as TimelineIcon,
+  WifiOff,
+  X,
+} from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { CategoryIcon } from "./CategoryIcon";
+import { TimelineView } from "./TimelineView";
 import { TripCover } from "./TripCover";
 import { cx } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
@@ -21,7 +33,7 @@ import type { SheetHandleProps } from "@/lib/useSheetDrawer";
 import type { SheetSnap } from "@/lib/sheet";
 import { STATUS_STYLES } from "@/lib/ui";
 
-export type SidebarTab = "places" | "trips";
+export type SidebarTab = "places" | "trips" | "timeline";
 
 interface SidebarProps {
   places: Place[];
@@ -310,14 +322,22 @@ export function Sidebar({
           />
         </div>
 
-        {/* Places / Chapters tabs */}
+        {/* Places / Chapters / Timeline tabs */}
         <div
           className="mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1 lg:mt-4"
           role="tablist"
           aria-label={t("sidebar.aria")}
         >
-          {(["places", "trips"] as const).map((tab) => {
+          {(["places", "trips", "timeline"] as const).map((tab) => {
             const active = activeTab === tab;
+            const tabCount = tab === "places" ? places.length : tab === "trips" ? trips.length : places.length + trips.length;
+            const Icon = tab === "places" ? Search : tab === "trips" ? BookOpen : TimelineIcon;
+            const label =
+              tab === "places"
+                ? t("sidebar.tab.places")
+                : tab === "trips"
+                  ? t("sidebar.tab.trips")
+                  : t("sidebar.tab.timeline");
             return (
               <button
                 key={tab}
@@ -326,18 +346,14 @@ export function Sidebar({
                 aria-selected={active}
                 onClick={() => onTabChange(tab)}
                 className={cx(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[12px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                  "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
                   active ? "bg-ink text-cream shadow-[0_6px_14px_-8px_rgba(28,42,36,0.8)]" : "text-muted hover:bg-white/70 hover:text-ink",
                 )}
               >
-                {tab === "places" ? (
-                  <Search className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
-                ) : (
-                  <BookOpen className="h-3.5 w-3.5" strokeWidth={2.3} aria-hidden="true" />
-                )}
-                {t(tab === "places" ? "sidebar.tab.places" : "sidebar.tab.trips")}
+                <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" strokeWidth={2.3} aria-hidden="true" />
+                <span className="truncate">{label}</span>
                 <span className={cx("text-[10px] font-extrabold tabular-nums", active ? "text-cream/60" : "text-muted/55")}>
-                  {formatNumber(tab === "places" ? places.length : trips.length)}
+                  {formatNumber(tabCount)}
                 </span>
               </button>
             );
@@ -468,7 +484,7 @@ export function Sidebar({
               )}
             </div>
           </>
-        ) : (
+        ) : activeTab === "trips" ? (
           <div inert={peeked} className="mt-3 flex items-center justify-between gap-3 pb-2.5 pt-1">
             <h2 className="font-display text-[19px] font-semibold tracking-[-0.01em] text-ink">
               {t("sidebar.tripsHeading")}
@@ -484,6 +500,18 @@ export function Sidebar({
               <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
               {t("sidebar.newTrip")}
             </button>
+          </div>
+        ) : (
+          <div inert={peeked} className="mt-3 flex items-center justify-between gap-3 pb-2.5 pt-1">
+            <h2 className="font-display text-[19px] font-semibold tracking-[-0.01em] text-ink">
+              {t("sidebar.timelineHeading")}
+              <span className="ms-2 font-sans text-[11.5px] font-bold tabular-nums text-muted/75">
+                {formatNumber(places.length + trips.length)}
+              </span>
+            </h2>
+            <span className="text-[9.5px] font-bold uppercase tracking-[0.15em] text-muted/60">
+              {t("sidebar.latestFirst")}
+            </span>
           </div>
         )}
       </div>
@@ -549,7 +577,8 @@ export function Sidebar({
               ) : null}
             </div>
           )
-        ) : tripsLoading && trips.length === 0 ? (
+        ) : activeTab === "trips" ? (
+          tripsLoading && trips.length === 0 ? (
           <TripSkeleton />
         ) : tripsError && trips.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-line-strong bg-paper/50 px-6 py-10 text-center">
@@ -597,6 +626,22 @@ export function Sidebar({
               <p className="rounded-xl bg-coral/10 px-3 py-2 text-[12px] font-medium text-danger">{tripsError}</p>
             ) : null}
           </div>
+        )
+        ) : (
+          <TimelineView
+            places={places}
+            trips={trips}
+            selectedId={selectedId}
+            selectedTripId={selectedTripId}
+            loading={loading}
+            error={error}
+            tripsLoading={tripsLoading}
+            tripsError={tripsError}
+            onSelect={onSelect}
+            onSelectTrip={onSelectTrip}
+            onRetry={onRetry}
+            onRetryTrips={onRetryTrips}
+          />
         )}
       </div>
     </aside>

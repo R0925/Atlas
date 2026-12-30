@@ -121,6 +121,8 @@ export const fa: Dictionary = {
   "sidebar.tagline": "دفتر خاطرات میدانی برای مکان‌هایی که ارزش به یاد ماندن دارند.",
   "sidebar.tab.places": "مکان‌ها",
   "sidebar.tab.trips": "فصل‌ها",
+  "sidebar.tab.timeline": "خط زمانی",
+  "sidebar.timelineHeading": "خط زمانی دفتر",
   "sidebar.tripsHeading": "فصل‌های شما",
   "sidebar.tripsErrorTitle": "فصل‌های شما در دسترس نیستند",
   "sidebar.newTrip": "فصل جدید",
@@ -150,6 +152,14 @@ export const fa: Dictionary = {
   "sidebar.emptyTitle": "یک صفحهٔ خالی",
   "sidebar.emptyBody":
     "اطلس شما منتظر اولین سنجاقش است. مکانی را که رفته‌اید — یا مکانی که از فکر کردن به آن دست نمی‌کشید — اضافه کنید.",
+
+  /* Timeline */
+  "timeline.aria": "خط زمانی دفتر",
+  "timeline.emptyTitle": "هنوز نوشته‌ای در دفتر نیست",
+  "timeline.emptyBody": "مکان‌هایی که اضافه می‌کنید و فصل‌هایی که می‌سازید، ماه‌به‌ماه اینجا دیده می‌شوند.",
+  "timeline.entriesCount.one": "{count} نوشته",
+  "timeline.entriesCount.other": "{count} نوشته",
+  "timeline.countSummary": "{count} نوشته در خط زمانی دفتر شما",
 
   /* Categories */
   "category.beach.label": "فرار به ساحل",
