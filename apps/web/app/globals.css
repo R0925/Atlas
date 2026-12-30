@@ -223,12 +223,11 @@
   margin: 0 !important;
   padding: 2px 7px !important;
   border-top-right-radius: 8px;
-  background: color-mix(in srgb, var(--color-cream) 82%, transparent) !important;
+  background: color-mix(in srgb, var(--color-cream) 90%, transparent) !important;
   color: var(--color-muted) !important;
   font-family: var(--font-sans);
   font-size: 9.5px !important;
   line-height: 1.5;
-  backdrop-filter: blur(6px);
 }
 .leaflet-control-attribution a {
   color: var(--color-forest) !important;
@@ -238,15 +237,23 @@
   text-decoration: underline;
 }
 
-/* Keep attribution and map tools clear of the mobile places drawer, but never above the top bar. */
+/* Keep attribution and map tools clear of the mobile places drawer, but never above the top bar.
+   They move with transforms only, so swiping the drawer stays on the compositor. */
 .leaflet-bottom.leaflet-left {
-  bottom: min(calc(var(--atlas-sheet-height, 58dvh) + 8px), calc(100dvh - 136px));
-  transition: bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  bottom: 0;
+  transform: translate3d(
+    0,
+    calc(-1 * min(calc(var(--atlas-sheet-height, 58dvh) + 8px), calc(100dvh - 136px))),
+    0
+  );
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 @media (min-width: 1024px) {
   .leaflet-bottom.leaflet-left {
-    bottom: 0;
+    transform: none;
     transition: none;
+    will-change: auto;
   }
 }
 
@@ -348,7 +355,7 @@
 .atlas-map-tools {
   position: absolute;
   left: 50%;
-  bottom: min(calc(var(--atlas-sheet-height, 58dvh) + 28px), calc(100dvh - 112px));
+  bottom: 28px;
   z-index: 900;
   display: flex;
   flex-direction: row;
@@ -357,11 +364,15 @@
   padding: 4px;
   border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--color-cream) 75%, white);
-  background: color-mix(in srgb, var(--color-cream) 92%, transparent);
+  background: color-mix(in srgb, var(--color-cream) 95%, transparent);
   box-shadow: 0 16px 34px -16px rgba(28, 42, 36, 0.6);
-  backdrop-filter: blur(10px);
-  transform: translateX(-50%);
-  transition: bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(
+    -50%,
+    calc(-1 * min(var(--atlas-sheet-height, 58dvh), calc(100dvh - 140px))),
+    0
+  );
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 @media (min-width: 1024px) {
   .atlas-map-tools {
@@ -370,6 +381,7 @@
     flex-direction: column;
     transform: none;
     transition: none;
+    will-change: auto;
   }
   /* Mirrored layout: the detail panel moves to the left, so the tools move to the right. */
   [dir="rtl"] .atlas-map-tools {
@@ -420,9 +432,23 @@
 /* On small screens the sidebar is a bottom sheet over a full-height map. Its height lives in
    --atlas-sheet-height, set by useSheetDrawer, so the map tools and attribution glide along. */
 @media (max-width: 1023px) {
+  /* The sheet keeps its expanded height and slides on translateY. Animating height instead would
+     reflow the whole list and repaint the map's tools on every frame of a drag or snap. */
   .atlas-sidebar {
-    height: var(--atlas-sheet-height, 58dvh);
-    transition: height 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    height: max(0px, 100dvh - 64px);
+    transform: translate3d(
+      0,
+      calc(max(0px, 100dvh - 64px) - var(--atlas-sheet-height, 58dvh)),
+      0
+    );
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+    contain: layout;
+  }
+
+  /* Extra bottom room lets the last card scroll up into the visible part of a mid/peek sheet. */
+  .atlas-sidebar .atlas-scroll {
+    padding-bottom: calc(1.5rem + var(--atlas-sheet-extra, 0px));
   }
 
   .atlas-app[data-sheet-dragging="true"] {

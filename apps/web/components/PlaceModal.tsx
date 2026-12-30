@@ -38,6 +38,18 @@ type GeoStatus = "idle" | "loading" | "done" | "error";
 const inputClass =
   "h-11 w-full rounded-xl border border-line bg-white/75 px-3.5 text-[13.5px] font-medium text-ink placeholder:text-muted/50 transition-colors focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10";
 
+/** Slide the category highlight across the 3x2 grid, mirrored for RTL. */
+function categoryPillTransform(index: number, dir: "ltr" | "rtl"): string {
+  const column = index % 3;
+  const row = Math.floor(index / 3);
+  const x =
+    column === 0
+      ? "0px"
+      : `calc(${dir === "rtl" ? "-" : ""}${column * 100}% ${dir === "rtl" ? "-" : "+"} ${column * 0.5}rem)`;
+  const y = row === 0 ? "0px" : `calc(${row * 100}% + ${row * 0.5}rem)`;
+  return `translate(${x}, ${y})`;
+}
+
 function Field({
   label,
   htmlFor,
@@ -70,7 +82,7 @@ function Field({
 }
 
 export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
-  const { t, locale, formatNumber, formatCoordinates } = useI18n();
+  const { t, dir, locale, formatNumber, formatCoordinates } = useI18n();
   const editing = state.mode === "edit" ? state.place : null;
   const pinCoords = state.mode === "create" ? state.initialCoords ?? null : null;
 
@@ -455,9 +467,16 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
             {/* Category */}
             <div>
               <p className="atlas-label mb-1.5">{t("modal.categoryQuestion")}</p>
-              <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("modal.categoryGroup")}>
+              <div className="relative grid grid-cols-3 gap-2" role="group" aria-label={t("modal.categoryGroup")}>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute start-0 top-0 h-[calc((100%_-_0.5rem)/2)] w-[calc((100%_-_1rem)/3)] rounded-xl shadow-[0_10px_18px_-12px_rgba(28,42,36,0.75)] transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  style={{
+                    backgroundColor: CATEGORY_META[category].color,
+                    transform: categoryPillTransform(CATEGORY_KEYS.indexOf(category), dir),
+                  }}
+                />
                 {CATEGORY_KEYS.map((key) => {
-                  const meta = CATEGORY_META[key];
                   const active = category === key;
                   return (
                     <button
@@ -469,12 +488,11 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                       }}
                       aria-pressed={active}
                       className={cx(
-                        "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-[12px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                        "relative z-10 flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-[12px] font-bold transition-[color,border-color,background-color,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
                         active
-                          ? "border-transparent text-white shadow-[0_10px_18px_-12px_rgba(28,42,36,0.75)]"
+                          ? "border-transparent text-white"
                           : "border-line/80 bg-white/60 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
                       )}
-                      style={active ? { backgroundColor: meta.color } : undefined}
                     >
                       <CategoryIcon category={key} className="h-4 w-4 shrink-0" strokeWidth={2.2} />
                       <span>{t(`category.${key}.short`)}</span>
@@ -498,7 +516,7 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                       onClick={() => changeStatus(key)}
                       aria-pressed={active}
                       className={cx(
-                        "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-[12px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                        "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-[12px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
                         active
                           ? cx("border-transparent shadow-[0_10px_18px_-12px_rgba(28,42,36,0.6)]", style.pill)
                           : "border-line/80 bg-white/60 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
@@ -681,7 +699,7 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-w-[132px] items-center justify-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-[12.5px] font-bold text-white shadow-[0_12px_24px_-14px_rgba(226,99,74,0.9)] transition-all duration-200 hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0"
+              className="inline-flex min-w-[132px] items-center justify-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-[12.5px] font-bold text-white shadow-[0_12px_24px_-14px_rgba(226,99,74,0.9)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0"
             >
               {submitting ? (
                 <>

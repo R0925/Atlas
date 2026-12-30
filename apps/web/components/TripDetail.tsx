@@ -165,7 +165,7 @@ export function TripDetail({ trip, stops, onClose, onEdit, onDelete, onSelectPla
                       type="button"
                       onClick={() => onSelectPlace(place)}
                       aria-label={t("trip.openPlace", { name: place.name })}
-                      className="group flex w-full items-center gap-2.5 rounded-2xl border border-line/75 bg-white/65 p-2.5 text-start transition-all duration-200 hover:-translate-y-px hover:border-line hover:bg-white hover:shadow-[0_12px_28px_-24px_rgba(28,42,36,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/45"
+                      className="group flex w-full items-center gap-2.5 rounded-2xl border border-line/75 bg-white/65 p-2.5 text-start transition-[background-color,border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:border-line hover:bg-white hover:shadow-[0_12px_28px_-24px_rgba(28,42,36,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/45"
                     >
                       <span className="relative flex shrink-0 items-center">
                         <span
@@ -238,7 +238,7 @@ export function TripDetail({ trip, stops, onClose, onEdit, onDelete, onSelectPla
               type="button"
               onClick={onEdit}
               disabled={deleting}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-[12.5px] font-bold text-cream transition-all duration-200 hover:-translate-y-px hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-[12.5px] font-bold text-cream transition-[background-color,border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-60"
             >
               <Pencil className="h-3.5 w-3.5" strokeWidth={2.3} />
               {t("trip.edit")}

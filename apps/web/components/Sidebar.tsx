@@ -105,7 +105,7 @@ function PlaceCard({
       onClick={() => onSelect(place)}
       aria-pressed={selected}
       className={cx(
-        "group flex w-full items-start gap-3 rounded-[20px] border p-3 text-start transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
+        "group flex w-full items-start gap-3 rounded-[20px] border p-3 text-start transition-[background-color,border-color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
         selected
           ? "border-forest/35 bg-white shadow-[0_14px_32px_-22px_rgba(28,42,36,0.55)] ring-1 ring-forest/10"
           : "border-line/75 bg-white/55 hover:-translate-y-px hover:border-line hover:bg-white hover:shadow-[0_12px_28px_-24px_rgba(28,42,36,0.45)]",
@@ -183,7 +183,7 @@ function TripCard({
       aria-pressed={selected}
       aria-label={t("sidebar.tripCardAria", { name: trip.name })}
       className={cx(
-        "group flex w-full flex-col overflow-hidden rounded-[22px] border text-start transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
+        "group flex w-full flex-col overflow-hidden rounded-[22px] border text-start transition-[background-color,border-color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
         selected
           ? "border-forest/35 bg-white shadow-[0_16px_36px_-24px_rgba(28,42,36,0.6)] ring-1 ring-forest/10"
           : "border-line/75 bg-white/55 hover:-translate-y-px hover:border-line hover:bg-white hover:shadow-[0_12px_28px_-24px_rgba(28,42,36,0.45)]",
@@ -447,7 +447,7 @@ export function Sidebar({
                 onClick={() => onCategoryChange("all")}
                 aria-pressed={category === "all"}
                 className={cx(
-                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
                   category === "all"
                     ? "border-transparent bg-ink text-cream"
                     : "border-line/80 bg-white/55 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
@@ -465,7 +465,7 @@ export function Sidebar({
                     onClick={() => onCategoryChange(active ? "all" : key)}
                     aria-pressed={active}
                     className={cx(
-                      "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                      "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
                       active
                         ? "border-transparent text-white shadow-[0_8px_16px_-10px_rgba(28,42,36,0.8)]"
                         : "border-line/80 bg-white/55 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
@@ -514,7 +514,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={onCreateTrip}
-              className="inline-flex items-center gap-1 rounded-full bg-coral px-3 py-1.5 text-[11.5px] font-bold text-white shadow-[0_10px_20px_-12px_rgba(226,99,74,0.9)] transition-all duration-200 hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40"
+              className="inline-flex items-center gap-1 rounded-full bg-coral px-3 py-1.5 text-[11.5px] font-bold text-white shadow-[0_10px_20px_-12px_rgba(226,99,74,0.9)] transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.97] hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
               {t("sidebar.newTrip")}

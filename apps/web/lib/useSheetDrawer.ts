@@ -18,6 +18,8 @@ const SAMPLE_WINDOW_MS = 120;
 const RELEASE_PAUSE_MS = 80;
 const DESKTOP_QUERY = "(min-width: 1024px)";
 const SHEET_VAR = "--atlas-sheet-height";
+/** Extra height the fixed-size sheet hangs below the viewport; used to keep the list scrollable at any snap. */
+const SHEET_EXTRA_VAR = "--atlas-sheet-extra";
 
 interface DragSample {
   y: number;
@@ -71,6 +73,8 @@ export function useSheetDrawer() {
   const [snap, setSnap] = useState<SheetSnap>("mid");
   const snapRef = useRef<SheetSnap>("mid");
   const dragRef = useRef<DragState | null>(null);
+  const pendingHeightRef = useRef<number | null>(null);
+  const frameRef = useRef<number | null>(null);
 
   const writeHeight = useCallback((height: number | null) => {
     const root = rootRef.current;
@@ -79,16 +83,36 @@ export function useSheetDrawer() {
     else root.style.setProperty(SHEET_VAR, `${Math.round(height)}px`);
   }, []);
 
+  const writeExtra = useCallback((height: number) => {
+    const root = rootRef.current;
+    if (!root) return;
+    const expanded = sheetHeights(window.innerHeight).expanded;
+    root.style.setProperty(SHEET_EXTRA_VAR, `${Math.max(0, expanded - height)}px`);
+  }, []);
+
+  const cancelPendingHeight = useCallback(() => {
+    if (frameRef.current !== null) {
+      window.cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+    pendingHeightRef.current = null;
+  }, []);
+
   const animateTo = useCallback(
     (next: SheetSnap) => {
       snapRef.current = next;
       setSnap(next);
       const root = rootRef.current;
       if (!root) return;
+      cancelPendingHeight();
       root.removeAttribute("data-sheet-dragging");
-      if (!isDesktopViewport()) writeHeight(sheetHeightFor(next, window.innerHeight));
+      if (!isDesktopViewport()) {
+        const height = sheetHeightFor(next, window.innerHeight);
+        writeHeight(height);
+        writeExtra(height);
+      }
     },
-    [writeHeight],
+    [cancelPendingHeight, writeExtra, writeHeight],
   );
 
   const toggle = useCallback(() => {
@@ -116,10 +140,14 @@ export function useSheetDrawer() {
     const sync = () => {
       if (query.matches) {
         dragRef.current = null;
+        cancelPendingHeight();
         root.removeAttribute("data-sheet-dragging");
         root.style.removeProperty(SHEET_VAR);
+        root.style.removeProperty(SHEET_EXTRA_VAR);
       } else if (!dragRef.current) {
-        root.style.setProperty(SHEET_VAR, `${sheetHeightFor(snapRef.current, window.innerHeight)}px`);
+        const height = sheetHeightFor(snapRef.current, window.innerHeight);
+        root.style.setProperty(SHEET_VAR, `${height}px`);
+        writeExtra(height);
       }
     };
 
@@ -129,8 +157,9 @@ export function useSheetDrawer() {
     return () => {
       window.removeEventListener("resize", sync);
       query.removeEventListener("change", sync);
+      cancelPendingHeight();
     };
-  }, []);
+  }, [cancelPendingHeight, writeExtra]);
 
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -171,9 +200,17 @@ export function useSheetDrawer() {
 
       const heights = sheetHeights(window.innerHeight);
       const next = Math.min(heights.expanded, Math.max(heights.peek, drag.startHeight + delta));
-      writeHeight(next);
       drag.samples.push({ y: event.clientY, t: event.timeStamp });
       if (drag.samples.length > 8) drag.samples.shift();
+
+      /* Coalesce pointer events to one composited transform update per animation frame. */
+      pendingHeightRef.current = next;
+      if (frameRef.current === null) {
+        frameRef.current = window.requestAnimationFrame(() => {
+          frameRef.current = null;
+          if (pendingHeightRef.current !== null) writeHeight(pendingHeightRef.current);
+        });
+      }
     },
     [writeHeight],
   );
@@ -183,6 +220,14 @@ export function useSheetDrawer() {
       const drag = dragRef.current;
       if (!drag || drag.pointerId !== event.pointerId) return;
       dragRef.current = null;
+      if (frameRef.current !== null) {
+        window.cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+      if (pendingHeightRef.current !== null) {
+        writeHeight(pendingHeightRef.current);
+        pendingHeightRef.current = null;
+      }
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
@@ -203,7 +248,7 @@ export function useSheetDrawer() {
       const velocity = releaseVelocity(drag.samples, event.timeStamp);
       animateTo(pickSheetSnap(sheetHeights(window.innerHeight), currentHeight, velocity, FLICK_VELOCITY));
     },
-    [animateTo, toggle],
+    [animateTo, toggle, writeHeight],
   );
 
   const handlePointerUp = useCallback(

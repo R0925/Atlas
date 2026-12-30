@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import L, { type Map as LeafletMap } from "leaflet";
 import { AttributionControl, MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -234,7 +234,7 @@ function MapTools({ places, onNotify }: { places: Place[]; onNotify: MapViewProp
   );
 }
 
-export default function MapView({
+export default memo(function MapView({
   places,
   route,
   selectedId,
@@ -332,4 +332,4 @@ export default function MapView({
       </MapContainer>
     </div>
   );
-}
+});

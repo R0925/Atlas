@@ -327,10 +327,10 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     selectFromList(place);
   }
 
-  function selectFromMap(id: string) {
+  const selectFromMap = useCallback((id: string) => {
     setPinMode(false);
     setSelectedId(id);
-  }
+  }, []);
 
   function selectTrip(trip: Trip) {
     setPinMode(false);
@@ -509,7 +509,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
   }
 
   const overlayButtonBase =
-    "inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40";
+    "inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40";
 
   const summary = pinMode
     ? t("topbar.pickSpot")

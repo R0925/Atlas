@@ -293,7 +293,7 @@ export function PlaceDetail({
                   onClick={() => void changeStatus(key)}
                   aria-pressed={active}
                   className={cx(
-                    "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60",
+                    "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60",
                     active
                       ? cx("border-transparent shadow-[0_8px_16px_-12px_rgba(28,42,36,0.7)]", style.pill)
                       : "border-line/80 bg-white/50 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
@@ -596,7 +596,7 @@ export function PlaceDetail({
               type="button"
               onClick={onEdit}
               disabled={busy}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-[12.5px] font-bold text-cream transition-all duration-200 hover:-translate-y-px hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-[12.5px] font-bold text-cream transition-[background-color,border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-60"
             >
               <Pencil className="h-3.5 w-3.5" strokeWidth={2.3} />
               {t("detail.editPlace")}

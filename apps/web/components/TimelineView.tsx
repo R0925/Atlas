@@ -71,7 +71,7 @@ function PlaceEntryCard({
       onClick={() => onSelect(place)}
       aria-pressed={selected}
       className={cx(
-        "atlas-timeline-card group relative block w-full rounded-[18px] border p-3.5 text-start transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
+        "atlas-timeline-card group relative block w-full rounded-[18px] border p-3.5 text-start transition-[background-color,border-color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
         selected
           ? "border-forest/35 shadow-[0_14px_30px_-22px_rgba(28,42,36,0.6)] ring-1 ring-forest/15"
           : "border-line/80 hover:-translate-y-px hover:border-line-strong hover:shadow-[0_14px_28px_-24px_rgba(28,42,36,0.5)]",
@@ -164,7 +164,7 @@ function TripEntryCard({
       aria-pressed={selected}
       aria-label={t("sidebar.tripCardAria", { name: trip.name })}
       className={cx(
-        "atlas-timeline-card group relative block w-full overflow-hidden rounded-[18px] border text-start transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
+        "atlas-timeline-card group relative block w-full overflow-hidden rounded-[18px] border text-start transition-[background-color,border-color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
         selected
           ? "border-forest/35 shadow-[0_16px_34px_-24px_rgba(28,42,36,0.6)] ring-1 ring-forest/15"
           : "border-line/80 hover:-translate-y-px hover:border-line-strong hover:shadow-[0_14px_28px_-24px_rgba(28,42,36,0.5)]",
