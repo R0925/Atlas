@@ -10,6 +10,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 - **Add places three ways** — search a destination with autocomplete (OpenStreetMap Nominatim, proxied and cached by the API), type the details by hand, or enter **pin-drop mode** and click straight on the map.
 - **Full journal workflow** — switch status (Dreaming / Planning / Visited), set a 1–5 star rating (cleared automatically when a place is not visited), write up to 2,000 characters of notes, attach up to 24 photos and 12 videos per place in a gallery, edit anything, and delete with a confirmation step.
 - **Find and filter** — free-text search across names, countries, and notes, status segments with counts, category chips, and a combined empty state with a “clear filters” shortcut.
+- **Trips & chapters** — group places into named, optionally dated chapters with notes and a cover photo chosen from any stop's gallery. Reorder the route stops, see stop/visited/distance totals and a timeline, and view the chapter's route drawn across the map.
 - **Stats at a glance** — total places, countries, visited count, and average rating.
 - **Private accounts** — sign up and sign in with a name, email, and password, or use Google when OAuth credentials are configured. Better Auth stores password hashes and sessions in MongoDB; every place API request is scoped to the signed-in user, and logged-out visitors never receive journal data.
 - **Works on phones and desktops** — on small screens the map goes full-bleed and the sidebar becomes a draggable bottom-sheet drawer with three snap points (peek, mid, expanded). Drag the handle, tap it, or use the keyboard to uncover more of the map or more of the list; the detail view becomes a sheet as well.
@@ -20,9 +21,9 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 
 | Layer | Choice |
 | --- | --- |
-| Frontend | Next.js `16.5.3` (App Router, Turbopack, `proxy.ts`), React `19.3.1`, Tailwind CSS v4, Leaflet 1.9 + react-leaflet 5, lucide-react, Fontsource (Fraunces + Manrope + Vazirmatn), hand-rolled typed dictionaries with `Intl` formatting |
+| Frontend | Next.js `16.5.3` (App Router, Turbopack, `proxy.ts`), React `19.3.1`, Tailwind CSS v4, Leaflet 1.9 + react-leaflet 5, `react-multi-date-picker` + `react-date-object` (Gregorian/Jalali), lucide-react, Fontsource (Fraunces + Manrope + Vazirmatn), hand-rolled typed dictionaries with `Intl` formatting |
 | Backend | Hono `5.0.6` on `@hono/node-server`, Better Auth `1.7`, Zod validation, MongoDB Node driver `6`, MongoDB `6+` with GridFS photo and video storage |
-| Shared | `@atlas/shared` — Zod schemas, TypeScript types, category/status metadata, `calculateStats`, `normalizePlaceInput` |
+| Shared | `@atlas/shared` — Zod schemas and types for places and trips, category/status metadata, `calculateStats`, `normalizePlaceInput`, `sortTrips`, `tripDurationDays`, `routeDistanceKm` |
 | Tooling | pnpm workspaces, Turborepo, TypeScript 5.9, ESLint 9, Vitest 5 |
 
 ## Project structure
@@ -35,7 +36,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │   │   │   ├── app.ts           # authenticated routes, CORS, error handling
 │   │   │   ├── auth.ts          # Better Auth email/password + MongoDB adapter
 │   │   │   ├── index.ts         # Mongo connection, server entry, graceful shutdown
-│   │   │   ├── repository.ts    # user-scoped Mongo journals + first-account import
+│   │   │   ├── repository.ts    # user-scoped Mongo journals/trips + first-account import
 │   │   │   ├── images.ts        # ownership-scoped GridFS photo gallery
 │   │   │   ├── videos.ts        # ownership-scoped GridFS video gallery
 │   │   │   ├── store.ts         # in-memory/JSON PlaceStore used by API tests
@@ -56,10 +57,14 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       ├── components
 │       │   ├── AtlasApp.tsx     # private journal UI: filters, selection, pin mode, modals, toasts
 │       │   ├── AuthGate.tsx     # localized sign-in/sign-up and session gate
-│       │   ├── Sidebar.tsx      # brand, stats, search, filters, place cards
-│       │   ├── MapView.tsx      # Leaflet map, markers, map tools (client-only, ssr: false)
-│       │   ├── PlaceDetail.tsx  # selected place panel: status, rating, notes, edit/delete
+│       │   ├── Sidebar.tsx      # brand, stats, Places/Chapters tabs, filters, place and trip cards
+│       │   ├── MapView.tsx      # Leaflet map, markers, active route line, map tools (client-only, ssr: false)
+│       │   ├── PlaceDetail.tsx  # selected place panel: status, rating, notes, gallery, edit/delete
 │       │   ├── PlaceModal.tsx   # create/edit dialog with destination autocomplete
+│       │   ├── TripDetail.tsx   # chapter panel: cover, timeline, stats, route, edit/delete
+│       │   ├── TripModal.tsx    # create/edit chapter dialog with stop ordering and cover picker
+│       │   ├── AtlasDatePicker.tsx # Gregorian/LTR and Jalali/RTL date picker
+│       │   ├── TripCover.tsx    # chapter cover photo with gradient fallback
 │       │   ├── LanguageSwitcher.tsx
 │       │   ├── CategoryIcon.tsx
 │       │   └── BrandMark.tsx
@@ -68,8 +73,8 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       │   ├── auth.ts          # same-origin session/sign-in/sign-up/sign-out client
 │       │   ├── sheet.ts         # mobile drawer snap heights + flick/nearest snap selection
 │       │   ├── useSheetDrawer.ts # pointer-driven drawer state, writes --atlas-sheet-height
-│       │   ├── api.ts, format.ts, errors.ts, validation.ts, ui.ts
-│       ├── tests                # 47 Vitest tests (auth, i18n, formatting, API client, drawer snaps)
+│       │   ├── api.ts, calendar.ts, format.ts, errors.ts, validation.ts, ui.ts
+│       ├── tests                # 61 Vitest tests (auth, i18n, formatting, calendar, API client, drawer snaps)
 │       └── next.config.ts       # /backend/* → API_URL rewrite, globalNotFound
 └── packages
     └── shared                   # @atlas/shared (compiled to dist/ with tsc)
@@ -164,6 +169,7 @@ Base URL `http://localhost:4000` (or `http://localhost:3000/backend` through the
 | `POST /api/places` · `GET /api/places/:id` · `PATCH /api/places/:id` · `DELETE /api/places/:id` | **Requires a session.** Create/read/update/delete places belonging to the signed-in user |
 | `GET /api/places/:id/images` · `POST /api/places/:id/images` · `GET/DELETE /api/places/:id/images/:imageId` | **Requires a session.** Manage that place's photos; uploads accept JPEG, PNG, GIF, WebP or AVIF, up to 8 MB each and 24 per place |
 | `GET /api/places/:id/videos` · `POST /api/places/:id/videos` · `GET/DELETE /api/places/:id/videos/:videoId` | **Requires a session.** Manage that place's videos; uploads accept MP4, WebM, MOV or OGG, up to 100 MB each and 12 per place. Media reads support single byte ranges for seeking |
+| `GET /api/trips` · `POST /api/trips` · `GET /api/trips/:id` · `PATCH /api/trips/:id` · `DELETE /api/trips/:id` | **Requires a session.** List/create/read/update/delete the signed-in user's chapters. A chapter has a name, optional start/end dates, notes, an ordered list of owned place IDs, and an optional cover photo from one of those places |
 | `GET /api/stats` | **Requires a session.** Summarise only the signed-in user's journal |
 | `GET /api/geocode?q=&lang=` | Public destination lookup (`q` 2–120 chars, optional `lang=en|fa`, default `en`) via OpenStreetMap Nominatim; results are cached per language |
 
@@ -187,7 +193,23 @@ Status codes: `400` invalid JSON, `401` missing/invalid session, `404` unknown p
 }
 ```
 
-The same Zod schemas in `packages/shared` drive API validation, the web form, and the shared stats helper, so the two sides cannot drift.
+### Trip shape
+
+```jsonc
+{
+  "id": "uuid",
+  "name": "Spring in Japan",  // 1–80 chars, trimmed
+  "notes": "…",               // up to 1,000 chars
+  "startDate": "2026-03-24",  // YYYY-MM-DD or null
+  "endDate": "2026-04-05",    // YYYY-MM-DD, on/after startDate, or null
+  "placeIds": ["uuid", "…"],  // ordered stops (up to 50), unique, must belong to the user
+  "cover": { "placeId": "uuid", "imageId": "gridfs-id" }, // or null; photo must be in an included place's gallery
+  "createdAt": "2026-03-03T10:00:00.000Z",
+  "updatedAt": "2026-03-03T10:00:00.000Z"
+}
+```
+
+Deleting a place removes it from every chapter and clears covers that used it; deleting a cover photo clears the reference. The same Zod schemas in `packages/shared` drive API validation, the web forms, and the shared stats/route helpers, so the two sides cannot drift.
 
 ## How it works
 
@@ -196,8 +218,8 @@ The same Zod schemas in `packages/shared` drive API validation, the web form, an
 3. **Translations** are plain typed objects in `lib/i18n/dictionaries/` (`en.ts` is the source of truth; `fa.ts` must match its keys). Components read strings, plurals, numbers, dates, ratings, and coordinates from `useI18n()`, so a missing key or a placeholder mismatch is caught by the type checker or the i18n tests. Place names, countries, and notes are user content and stay exactly as entered. Layout mirroring uses logical Tailwind utilities (`ps`/`pe`, `ms`/`me`, `start`/`end`), with a few `[dir="rtl"]` rules in `globals.css` for Leaflet, which always stays LTR internally.
 4. `AuthGate` uses Better Auth's email/password endpoints and an HttpOnly session cookie; `AtlasApp` receives the authenticated account and owns filters, selection, pin-drop mode, modal state, and toasts.
 5. Place API routes require a valid session. `MongoPlaceRepository.forUser(userId)` gives each request a store scoped to that user, and the Mongo queries include `userId` so guessing another place ID never grants access. The public geocoder returns destination suggestions only.
-6. `MapView` is loaded dynamically with `ssr: false` because Leaflet needs `window`. Pins are `divIcon`s built from the category icons; clicking a pin or a sidebar card selects the place and flies the map to it.
-7. Better Auth stores users/password hashes/sessions in MongoDB. User place documents are stored in the same database with a user ID and a unique `(userId, id)` index. On signup the first account atomically claims the legacy import marker and receives the old JSON places; later accounts start empty. The legacy file is read-only and stays on disk. Photo and video binaries live in separate GridFS buckets (`placeImages` and `placeVideos`), with user and place ownership metadata checked on every list, read, and delete. Media responses support single byte-range requests so videos can seek.
+6. `MapView` is loaded dynamically with `ssr: false` because Leaflet needs `window`. Pins are `divIcon`s built from the category icons; clicking a pin or a sidebar card selects the place and flies the map to it. Selecting a chapter draws its ordered stops as a two-tone polyline and frames the route; the chapter panel lists the same stops as a numbered timeline with visited/distance totals.
+7. Better Auth stores users/password hashes/sessions in MongoDB. User place and trip documents are stored in the same database with a user ID and unique `(userId, id)` indexes. On signup the first account atomically claims the legacy import marker and receives the old JSON places; later accounts start empty. The legacy file is read-only and stays on disk. Photo and video binaries live in separate GridFS buckets (`placeImages` and `placeVideos`), with user and place ownership metadata checked on every list, read, and delete. Media responses support single byte-range requests so videos can seek.
 
 ## Testing
 
@@ -205,11 +227,11 @@ The same Zod schemas in `packages/shared` drive API validation, the web form, an
 pnpm test
 ```
 
-- `apps/api/tests/api.test.ts` — tests covering session-required routes, user isolation, photo and video gallery upload/read/delete (including video range requests), CRUD, validation, filtering, stats, persistence, geocoding, and error envelopes. Tests run against the Hono app in-process with an in-memory store.
+- `apps/api/tests/api.test.ts` — tests covering session-required routes, user isolation, photo and video gallery upload/read/delete (including video range requests), place and chapter CRUD, chapter cover/place cleanup, validation, filtering, stats, persistence, geocoding, and error envelopes. Tests run against the Hono app in-process with an in-memory store.
 - `apps/api/tests/geocode.test.ts` — 1 test checking that `accept-language` reaches Nominatim and that cache entries are kept separate per language.
-- `apps/web/tests/` — 53 tests, including `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `format.test.ts`, `api.test.ts` (including photo and video multipart requests), and `sheet.test.ts`.
+- `apps/web/tests/` — 61 tests, including `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `format.test.ts` (including trip sorting, duration, and route distance helpers), `calendar.test.ts` (Gregorian/Jalali conversion round-trips), `api.test.ts` (including photo/video multipart and trip requests), and `sheet.test.ts`.
 
-Browser flows (sign up, sign in/out, private per-user journals, first-account legacy import, CRUD, filters, pin-drop mode, language switching, desktop/mobile LTR and RTL, and the mobile drawer's drag/tap/scroll behaviour) were verified manually in headless Chrome. Photo and video upload/list/read/delete and cross-user isolation were verified against MongoDB/GridFS. Password reset and email verification are not enabled because no mail service is configured.
+Browser flows (sign up, sign in/out, private per-user journals, first-account legacy import, CRUD, filters, pin-drop mode, language switching, desktop/mobile LTR and RTL, and the mobile drawer's drag/tap/scroll behaviour) were verified manually in headless Chrome. Photo and video upload/list/read/delete and cross-user isolation were verified against MongoDB/GridFS, along with trip CRUD, cover cleanup, and per-user trip isolation. Password reset and email verification are not enabled because no mail service is configured.
 
 ## Notes and limits
 

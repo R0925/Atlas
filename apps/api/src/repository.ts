@@ -5,11 +5,15 @@ import {
   calculateStats,
   normalizePlaceInput,
   placeSchema,
+  sortTrips,
   type Place,
   type PlaceInput,
   type PlaceListQuery,
   type PlaceStats,
   type PlaceUpdateInput,
+  type Trip,
+  type TripInput,
+  type TripUpdateInput,
 } from "@atlas/shared";
 import { z } from "zod";
 
@@ -26,6 +30,13 @@ export interface UserPlaceStore {
   update(id: string, patch: PlaceUpdateInput): Awaitable<Place | undefined>;
   remove(id: string): Awaitable<boolean>;
   stats(): Awaitable<PlaceStats>;
+  listTrips(): Awaitable<Trip[]>;
+  getTrip(id: string): Awaitable<Trip | undefined>;
+  createTrip(input: TripInput): Awaitable<Trip>;
+  updateTrip(id: string, patch: TripUpdateInput): Awaitable<Trip | undefined>;
+  removeTrip(id: string): Awaitable<boolean>;
+  /** Clears any chapter cover that references a photo being deleted. */
+  clearTripCoverImage(placeId: string, imageId: string): Awaitable<void>;
 }
 
 /** Root repository hands each request a store that cannot access another user's journal. */
@@ -35,6 +46,10 @@ export interface PlaceRepository {
 }
 
 interface PlaceDocument extends Place {
+  userId: string;
+}
+
+interface TripDocument extends Trip {
   userId: string;
 }
 
@@ -58,6 +73,7 @@ export interface MongoPlaceRepositoryOptions {
 
 export class MongoPlaceRepository implements PlaceRepository {
   private readonly places: Collection<PlaceDocument>;
+  private readonly trips: Collection<TripDocument>;
   private readonly migrations: Collection<MigrationDocument>;
   private readonly initializedUsers: Collection<InitializedUserDocument>;
   private readonly legacyFilePath: string;
@@ -65,6 +81,7 @@ export class MongoPlaceRepository implements PlaceRepository {
 
   constructor(options: MongoPlaceRepositoryOptions) {
     this.places = options.db.collection<PlaceDocument>("places");
+    this.trips = options.db.collection<TripDocument>("trips");
     this.migrations = options.db.collection<MigrationDocument>("atlas_migrations");
     this.initializedUsers = options.db.collection<InitializedUserDocument>("atlas_initialized_users");
     this.legacyFilePath = options.legacyFilePath;
@@ -72,11 +89,12 @@ export class MongoPlaceRepository implements PlaceRepository {
   }
 
   forUser(userId: string): UserPlaceStore {
-    return new MongoUserPlaceStore(this.places, userId, this.now);
+    return new MongoUserPlaceStore(this.places, this.trips, userId, this.now);
   }
 
   async ensureIndexes(): Promise<void> {
     await this.places.createIndex({ userId: 1, id: 1 }, { unique: true });
+    await this.trips.createIndex({ userId: 1, id: 1 }, { unique: true });
   }
 
   async ensureUser(userId: string): Promise<void> {
@@ -141,6 +159,7 @@ export class MongoPlaceRepository implements PlaceRepository {
 class MongoUserPlaceStore implements UserPlaceStore {
   constructor(
     private readonly places: Collection<PlaceDocument>,
+    private readonly trips: Collection<TripDocument>,
     private readonly userId: string,
     private readonly now: () => Date,
   ) {}
@@ -201,11 +220,67 @@ class MongoUserPlaceStore implements UserPlaceStore {
 
   async remove(id: string): Promise<boolean> {
     const result = await this.places.deleteOne({ userId: this.userId, id });
+    if (result.deletedCount > 0) {
+      const updatedAt = this.now().toISOString();
+      await this.trips.updateMany(
+        { userId: this.userId, "cover.placeId": id },
+        { $set: { cover: null, updatedAt } },
+      );
+      await this.trips.updateMany(
+        { userId: this.userId, placeIds: id },
+        { $pull: { placeIds: id }, $set: { updatedAt } },
+      );
+    }
     return result.deletedCount > 0;
   }
 
   async stats(): Promise<PlaceStats> {
     return calculateStats(await this.list());
+  }
+
+  async listTrips(): Promise<Trip[]> {
+    const trips = await this.trips.find({ userId: this.userId }).toArray();
+    return sortTrips(trips.map(({ _id: _mongoId, userId: _userId, ...trip }) => trip));
+  }
+
+  async getTrip(id: string): Promise<Trip | undefined> {
+    const trip = await this.trips.findOne({ userId: this.userId, id });
+    if (!trip) return undefined;
+    const { _id: _mongoId, userId: _userId, ...result } = trip;
+    return result;
+  }
+
+  async createTrip(input: TripInput): Promise<Trip> {
+    const timestamp = this.now().toISOString();
+    const trip: Trip = {
+      ...input,
+      id: randomUUID(),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    await this.trips.insertOne({ ...trip, userId: this.userId });
+    return trip;
+  }
+
+  async updateTrip(id: string, patch: TripUpdateInput): Promise<Trip | undefined> {
+    const existing = await this.getTrip(id);
+    if (!existing) return undefined;
+    const merged: Trip = { ...existing, ...patch, id: existing.id, createdAt: existing.createdAt, updatedAt: this.now().toISOString() };
+    if (merged.cover && !merged.placeIds.includes(merged.cover.placeId)) merged.cover = null;
+    await this.trips.updateOne({ userId: this.userId, id }, { $set: { ...merged, userId: this.userId } });
+    return merged;
+  }
+
+  async removeTrip(id: string): Promise<boolean> {
+    const result = await this.trips.deleteOne({ userId: this.userId, id });
+    return result.deletedCount > 0;
+  }
+
+  async clearTripCoverImage(placeId: string, imageId: string): Promise<void> {
+    await this.trips.updateMany(
+      { userId: this.userId, "cover.placeId": placeId, "cover.imageId": imageId },
+      { $set: { cover: null, updatedAt: this.now().toISOString() } },
+    );
   }
 }
 

@@ -9,33 +9,46 @@ import {
   type Place,
   type PlaceCategory,
   type PlaceStatus,
+  type Trip,
 } from "@atlas/shared";
-import { CloudOff, RotateCcw, Search, Star, WifiOff, X } from "lucide-react";
+import { BookOpen, CalendarDays, CloudOff, Plus, RotateCcw, Search, Star, WifiOff, X } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { CategoryIcon } from "./CategoryIcon";
+import { TripCover } from "./TripCover";
 import { cx } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
 import type { SheetHandleProps } from "@/lib/useSheetDrawer";
 import type { SheetSnap } from "@/lib/sheet";
 import { STATUS_STYLES } from "@/lib/ui";
 
+export type SidebarTab = "places" | "trips";
+
 interface SidebarProps {
   places: Place[];
   filteredPlaces: Place[];
+  trips: Trip[];
+  activeTab: SidebarTab;
   selectedId: string | null;
+  selectedTripId: string | null;
   loading: boolean;
   error: string | null;
+  tripsLoading: boolean;
+  tripsError: string | null;
   search: string;
   category: PlaceCategory | "all";
   status: PlaceStatus | "all";
   hasFilters: boolean;
   sheetSnap: SheetSnap;
   sheetHandleProps: SheetHandleProps;
+  onTabChange: (tab: SidebarTab) => void;
   onSearchChange: (value: string) => void;
   onCategoryChange: (value: PlaceCategory | "all") => void;
   onStatusChange: (value: PlaceStatus | "all") => void;
   onSelect: (place: Place) => void;
+  onSelectTrip: (trip: Trip) => void;
+  onCreateTrip: () => void;
   onRetry: () => void;
+  onRetryTrips: () => void;
   onClearFilters: () => void;
 }
 
@@ -125,6 +138,59 @@ function PlaceCard({
   );
 }
 
+function TripCard({
+  trip,
+  selected,
+  onSelect,
+}: {
+  trip: Trip;
+  selected: boolean;
+  onSelect: (trip: Trip) => void;
+}) {
+  const { t, count, formatDate } = useI18n();
+  const dates = (() => {
+    if (trip.startDate && trip.endDate) {
+      if (trip.startDate === trip.endDate) return formatDate(trip.startDate);
+      return t("trip.dateRange", { start: formatDate(trip.startDate), end: formatDate(trip.endDate) });
+    }
+    if (trip.startDate) return formatDate(trip.startDate);
+    if (trip.endDate) return formatDate(trip.endDate);
+    return t("sidebar.tripDatesUnset");
+  })();
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(trip)}
+      aria-pressed={selected}
+      aria-label={t("sidebar.tripCardAria", { name: trip.name })}
+      className={cx(
+        "group flex w-full flex-col overflow-hidden rounded-[22px] border text-start transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
+        selected
+          ? "border-forest/35 bg-white shadow-[0_16px_36px_-24px_rgba(28,42,36,0.6)] ring-1 ring-forest/10"
+          : "border-line/75 bg-white/55 hover:-translate-y-px hover:border-line hover:bg-white hover:shadow-[0_12px_28px_-24px_rgba(28,42,36,0.45)]",
+      )}
+    >
+      <span className="relative block h-28 w-full overflow-hidden">
+        <TripCover trip={trip} sizes="(max-width: 1023px) 100vw, 436px" className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]" />
+        <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(12,28,22,0)_35%,rgba(12,28,22,0.55)_100%)]" aria-hidden="true" />
+        <span className="absolute inset-x-3 bottom-2.5 flex items-end justify-between gap-2">
+          <span className="min-w-0 truncate font-display text-[20px] font-semibold leading-tight tracking-[-0.015em] text-cream [text-shadow:0_2px_12px_rgba(0,0,0,0.35)]">
+            {trip.name}
+          </span>
+          <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[9.5px] font-extrabold tabular-nums text-cream ring-1 ring-white/25 backdrop-blur-sm">
+            {count(trip.placeIds.length, "trip.stopsCount.one", "trip.stopsCount.other")}
+          </span>
+        </span>
+      </span>
+      <span className="flex items-center gap-1.5 px-3 py-2.5 text-[11.5px] font-bold text-muted">
+        <CalendarDays className="h-3 w-3 shrink-0 text-muted/70" strokeWidth={2.3} aria-hidden="true" />
+        <span className="truncate">{dates}</span>
+      </span>
+    </button>
+  );
+}
+
 function SidebarSkeleton() {
   return (
     <div className="space-y-2.5" aria-hidden="true">
@@ -142,23 +208,48 @@ function SidebarSkeleton() {
   );
 }
 
+function TripSkeleton() {
+  return (
+    <div className="space-y-2.5" aria-hidden="true">
+      {[0, 1, 2].map((item) => (
+        <div key={item} className="animate-pulse overflow-hidden rounded-[22px] border border-line/70 bg-white/50">
+          <div className="h-28 w-full bg-sand/60" />
+          <div className="space-y-2 px-3 py-3">
+            <div className="h-3 w-1/2 rounded-full bg-sand/80" />
+            <div className="h-2.5 w-1/3 rounded-full bg-sand/55" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Sidebar({
   places,
   filteredPlaces,
+  trips,
+  activeTab,
   selectedId,
+  selectedTripId,
   loading,
   error,
+  tripsLoading,
+  tripsError,
   search,
   category,
   status,
   hasFilters,
   sheetSnap,
   sheetHandleProps,
+  onTabChange,
   onSearchChange,
   onCategoryChange,
   onStatusChange,
   onSelect,
+  onSelectTrip,
+  onCreateTrip,
   onRetry,
+  onRetryTrips,
   onClearFilters,
 }: SidebarProps) {
   const { t, formatNumber, formatRating } = useI18n();
@@ -219,127 +310,182 @@ export function Sidebar({
           />
         </div>
 
-        {/* Search */}
-        <div className="relative mt-3 lg:mt-4">
-          <Search
-            className="pointer-events-none absolute start-4 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted/70"
-            strokeWidth={2.2}
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder={t("sidebar.searchPlaceholder")}
-            aria-label={t("sidebar.searchLabel")}
-            className="h-11 w-full rounded-2xl border border-line bg-white/70 ps-11 pe-10 text-[13.5px] font-medium text-ink placeholder:text-muted/65 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
-          />
-          {search ? (
-            <button
-              type="button"
-              onClick={() => onSearchChange("")}
-              aria-label={t("sidebar.clearSearch")}
-              className="absolute end-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-paper hover:text-ink"
-            >
-              <X className="h-3.5 w-3.5" strokeWidth={2.5} />
-            </button>
-          ) : null}
-        </div>
-
-        {/* Status segmented control */}
+        {/* Places / Chapters tabs */}
         <div
-          className="mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1"
-          role="group"
-          aria-label={t("sidebar.statusGroup")}
+          className="mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1 lg:mt-4"
+          role="tablist"
+          aria-label={t("sidebar.aria")}
         >
-          {(["all", ...STATUS_KEYS] as const).map((key) => {
-            const active = status === key;
-            const label = key === "all" ? t("sidebar.all") : t(`status.${key}.label`);
+          {(["places", "trips"] as const).map((tab) => {
+            const active = activeTab === tab;
             return (
               <button
-                key={key}
+                key={tab}
                 type="button"
-                onClick={() => onStatusChange(key)}
-                aria-pressed={active}
+                role="tab"
+                aria-selected={active}
+                onClick={() => onTabChange(tab)}
                 className={cx(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[12px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                  "flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[12px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
                   active ? "bg-ink text-cream shadow-[0_6px_14px_-8px_rgba(28,42,36,0.8)]" : "text-muted hover:bg-white/70 hover:text-ink",
                 )}
               >
-                <span>{label}</span>
+                {tab === "places" ? (
+                  <Search className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
+                ) : (
+                  <BookOpen className="h-3.5 w-3.5" strokeWidth={2.3} aria-hidden="true" />
+                )}
+                {t(tab === "places" ? "sidebar.tab.places" : "sidebar.tab.trips")}
                 <span className={cx("text-[10px] font-extrabold tabular-nums", active ? "text-cream/60" : "text-muted/55")}>
-                  {formatNumber(statusCounts[key])}
+                  {formatNumber(tab === "places" ? places.length : trips.length)}
                 </span>
               </button>
             );
           })}
         </div>
 
-        {/* Category chips */}
-        <div
-          inert={peeked}
-          className="scrollbar-none -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0"
-        >
-          <button
-            type="button"
-            onClick={() => onCategoryChange("all")}
-            aria-pressed={category === "all"}
-            className={cx(
-              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
-              category === "all"
-                ? "border-transparent bg-ink text-cream"
-                : "border-line/80 bg-white/55 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
-            )}
-          >
-            {t("sidebar.allTypes")}
-          </button>
-          {CATEGORY_KEYS.map((key) => {
-            const meta = CATEGORY_META[key];
-            const active = category === key;
-            return (
+        {activeTab === "places" ? (
+          <>
+            {/* Search */}
+            <div className="relative mt-3">
+              <Search
+                className="pointer-events-none absolute start-4 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted/70"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => onSearchChange(event.target.value)}
+                placeholder={t("sidebar.searchPlaceholder")}
+                aria-label={t("sidebar.searchLabel")}
+                className="h-11 w-full rounded-2xl border border-line bg-white/70 ps-11 pe-10 text-[13.5px] font-medium text-ink placeholder:text-muted/65 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+              />
+              {search ? (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange("")}
+                  aria-label={t("sidebar.clearSearch")}
+                  className="absolute end-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-paper hover:text-ink"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+                </button>
+              ) : null}
+            </div>
+
+            {/* Status segmented control */}
+            <div
+              className="mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1"
+              role="group"
+              aria-label={t("sidebar.statusGroup")}
+            >
+              {(["all", ...STATUS_KEYS] as const).map((key) => {
+                const active = status === key;
+                const label = key === "all" ? t("sidebar.all") : t(`status.${key}.label`);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => onStatusChange(key)}
+                    aria-pressed={active}
+                    className={cx(
+                      "flex flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[12px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                      active ? "bg-ink text-cream shadow-[0_6px_14px_-8px_rgba(28,42,36,0.8)]" : "text-muted hover:bg-white/70 hover:text-ink",
+                    )}
+                  >
+                    <span>{label}</span>
+                    <span className={cx("text-[10px] font-extrabold tabular-nums", active ? "text-cream/60" : "text-muted/55")}>
+                      {formatNumber(statusCounts[key])}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Category chips */}
+            <div
+              inert={peeked}
+              className="scrollbar-none -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0"
+            >
               <button
-                key={key}
                 type="button"
-                onClick={() => onCategoryChange(active ? "all" : key)}
-                aria-pressed={active}
+                onClick={() => onCategoryChange("all")}
+                aria-pressed={category === "all"}
                 className={cx(
                   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
-                  active
-                    ? "border-transparent text-white shadow-[0_8px_16px_-10px_rgba(28,42,36,0.8)]"
+                  category === "all"
+                    ? "border-transparent bg-ink text-cream"
                     : "border-line/80 bg-white/55 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
                 )}
-                style={active ? { backgroundColor: meta.color } : undefined}
               >
-                <CategoryIcon category={key} className="h-3.5 w-3.5" strokeWidth={2.3} />
-                {t(`category.${key}.short`)}
+                {t("sidebar.allTypes")}
               </button>
-            );
-          })}
-        </div>
+              {CATEGORY_KEYS.map((key) => {
+                const meta = CATEGORY_META[key];
+                const active = category === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => onCategoryChange(active ? "all" : key)}
+                    aria-pressed={active}
+                    className={cx(
+                      "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                      active
+                        ? "border-transparent text-white shadow-[0_8px_16px_-10px_rgba(28,42,36,0.8)]"
+                        : "border-line/80 bg-white/55 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
+                    )}
+                    style={active ? { backgroundColor: meta.color } : undefined}
+                  >
+                    <CategoryIcon category={key} className="h-3.5 w-3.5" strokeWidth={2.3} />
+                    {t(`category.${key}.short`)}
+                  </button>
+                );
+              })}
+            </div>
 
-        {/* List heading */}
-        <div inert={peeked} className="mt-3 flex items-center justify-between gap-3 pb-2.5 pt-1">
-          <h2 className="font-display text-[19px] font-semibold tracking-[-0.01em] text-ink">
-            {t("sidebar.placesHeading")}
-            <span className="ms-2 font-sans text-[11.5px] font-bold tabular-nums text-muted/75">
-              {formatNumber(filteredPlaces.length)}
-            </span>
-          </h2>
-          {hasFilters ? (
+            {/* List heading */}
+            <div inert={peeked} className="mt-3 flex items-center justify-between gap-3 pb-2.5 pt-1">
+              <h2 className="font-display text-[19px] font-semibold tracking-[-0.01em] text-ink">
+                {t("sidebar.placesHeading")}
+                <span className="ms-2 font-sans text-[11.5px] font-bold tabular-nums text-muted/75">
+                  {formatNumber(filteredPlaces.length)}
+                </span>
+              </h2>
+              {hasFilters ? (
+                <button
+                  type="button"
+                  onClick={onClearFilters}
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-bold text-coral transition-colors hover:bg-coral/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40"
+                >
+                  <RotateCcw className="h-3 w-3" strokeWidth={2.5} />
+                  {t("sidebar.clearFilters")}
+                </button>
+              ) : (
+                <span className="text-[9.5px] font-bold uppercase tracking-[0.15em] text-muted/60">
+                  {t("sidebar.latestFirst")}
+                </span>
+              )}
+            </div>
+          </>
+        ) : (
+          <div inert={peeked} className="mt-3 flex items-center justify-between gap-3 pb-2.5 pt-1">
+            <h2 className="font-display text-[19px] font-semibold tracking-[-0.01em] text-ink">
+              {t("sidebar.tripsHeading")}
+              <span className="ms-2 font-sans text-[11.5px] font-bold tabular-nums text-muted/75">
+                {formatNumber(trips.length)}
+              </span>
+            </h2>
             <button
               type="button"
-              onClick={onClearFilters}
-              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-bold text-coral transition-colors hover:bg-coral/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40"
+              onClick={onCreateTrip}
+              className="inline-flex items-center gap-1 rounded-full bg-coral px-3 py-1.5 text-[11.5px] font-bold text-white shadow-[0_10px_20px_-12px_rgba(226,99,74,0.9)] transition-all duration-200 hover:-translate-y-px hover:bg-[#cf513a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40"
             >
-              <RotateCcw className="h-3 w-3" strokeWidth={2.5} />
-              {t("sidebar.clearFilters")}
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
+              {t("sidebar.newTrip")}
             </button>
-          ) : (
-            <span className="text-[9.5px] font-bold uppercase tracking-[0.15em] text-muted/60">
-              {t("sidebar.latestFirst")}
-            </span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Scrollable list */}
@@ -347,58 +493,108 @@ export function Sidebar({
         inert={peeked}
         className="atlas-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-0.5 sm:px-6 lg:px-7"
       >
-        {loading && places.length === 0 ? (
-          <SidebarSkeleton />
-        ) : error && places.length === 0 ? (
+        {activeTab === "places" ? (
+          loading && places.length === 0 ? (
+            <SidebarSkeleton />
+          ) : error && places.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-line-strong bg-paper/50 px-6 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-coral/10 text-coral">
+                <WifiOff className="h-5 w-5" strokeWidth={2.1} />
+              </span>
+              <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.errorTitle")}</p>
+              <p className="mt-1.5 max-w-[240px] text-[12.5px] leading-relaxed text-muted">{error}</p>
+              <button
+                type="button"
+                onClick={onRetry}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-cream transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+              >
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.5} />
+                {t("sidebar.tryAgain")}
+              </button>
+            </div>
+          ) : filteredPlaces.length === 0 && places.length > 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-line-strong bg-paper/50 px-6 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sage text-forest">
+                <CloudOff className="h-5 w-5" strokeWidth={2.1} />
+              </span>
+              <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.noMatchTitle")}</p>
+              <p className="mt-1.5 max-w-[240px] text-[12.5px] leading-relaxed text-muted">
+                {t("sidebar.noMatchBody")}
+              </p>
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-white px-4 py-2 text-[12px] font-bold text-ink transition-colors hover:border-forest/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+              >
+                {t("sidebar.clearFilters")}
+              </button>
+            </div>
+          ) : places.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-line-strong bg-paper/50 px-6 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sage font-display text-[22px] font-semibold text-forest">
+                +
+              </span>
+              <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.emptyTitle")}</p>
+              <p className="mt-1.5 max-w-[250px] text-[12.5px] leading-relaxed text-muted">
+                {t("sidebar.emptyBody")}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredPlaces.map((place) => (
+                <PlaceCard key={place.id} place={place} selected={selectedId === place.id} onSelect={onSelect} />
+              ))}
+              {error ? (
+                <p className="rounded-xl bg-coral/10 px-3 py-2 text-[12px] font-medium text-[#A3442F]">{error}</p>
+              ) : null}
+            </div>
+          )
+        ) : tripsLoading && trips.length === 0 ? (
+          <TripSkeleton />
+        ) : tripsError && trips.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-line-strong bg-paper/50 px-6 py-10 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-coral/10 text-coral">
               <WifiOff className="h-5 w-5" strokeWidth={2.1} />
             </span>
-            <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.errorTitle")}</p>
-            <p className="mt-1.5 max-w-[240px] text-[12.5px] leading-relaxed text-muted">{error}</p>
+            <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.tripsErrorTitle")}</p>
+            <p className="mt-1.5 max-w-[240px] text-[12.5px] leading-relaxed text-muted">{tripsError}</p>
             <button
               type="button"
-              onClick={onRetry}
+              onClick={onRetryTrips}
               className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-cream transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
             >
               <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.5} />
               {t("sidebar.tryAgain")}
             </button>
           </div>
-        ) : filteredPlaces.length === 0 && places.length > 0 ? (
+        ) : trips.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-line-strong bg-paper/50 px-6 py-10 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sage text-forest">
-              <CloudOff className="h-5 w-5" strokeWidth={2.1} />
+              <BookOpen className="h-5 w-5" strokeWidth={2.1} />
             </span>
-            <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.noMatchTitle")}</p>
-            <p className="mt-1.5 max-w-[240px] text-[12.5px] leading-relaxed text-muted">
-              {t("sidebar.noMatchBody")}
-            </p>
+            <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.tripsEmptyTitle")}</p>
+            <p className="mt-1.5 max-w-[250px] text-[12.5px] leading-relaxed text-muted">{t("sidebar.tripsEmptyBody")}</p>
             <button
               type="button"
-              onClick={onClearFilters}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-white px-4 py-2 text-[12px] font-bold text-ink transition-colors hover:border-forest/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+              onClick={onCreateTrip}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-cream transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
             >
-              {t("sidebar.clearFilters")}
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+              {t("sidebar.newTrip")}
             </button>
-          </div>
-        ) : places.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-line-strong bg-paper/50 px-6 py-10 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sage font-display text-[22px] font-semibold text-forest">
-              +
-            </span>
-            <p className="mt-4 font-display text-[19px] font-semibold text-ink">{t("sidebar.emptyTitle")}</p>
-            <p className="mt-1.5 max-w-[250px] text-[12.5px] leading-relaxed text-muted">
-              {t("sidebar.emptyBody")}
-            </p>
           </div>
         ) : (
           <div className="space-y-2.5">
-            {filteredPlaces.map((place) => (
-              <PlaceCard key={place.id} place={place} selected={selectedId === place.id} onSelect={onSelect} />
+            {trips.map((trip) => (
+              <TripCard
+                key={trip.id}
+                trip={trip}
+                selected={selectedTripId === trip.id}
+                onSelect={onSelectTrip}
+              />
             ))}
-            {error ? (
-              <p className="rounded-xl bg-coral/10 px-3 py-2 text-[12px] font-medium text-[#A3442F]">{error}</p>
+            {tripsError ? (
+              <p className="rounded-xl bg-coral/10 px-3 py-2 text-[12px] font-medium text-[#A3442F]">{tripsError}</p>
             ) : null}
           </div>
         )}

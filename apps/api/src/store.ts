@@ -5,11 +5,15 @@ import {
   calculateStats,
   normalizePlaceInput,
   placeSchema,
+  sortTrips,
   type Place,
   type PlaceInput,
   type PlaceListQuery,
   type PlaceStats,
   type PlaceUpdateInput,
+  type Trip,
+  type TripInput,
+  type TripUpdateInput,
 } from "@atlas/shared";
 import { z } from "zod";
 import { SEED_PLACES } from "./seed.js";
@@ -27,6 +31,7 @@ export interface PlaceStoreOptions {
 
 export class PlaceStore implements PlaceRepository {
   private places: Place[] = [];
+  private trips: Trip[] = [];
   private readonly filePath: string | null;
   private readonly now: () => Date;
 
@@ -114,12 +119,75 @@ export class PlaceStore implements PlaceRepository {
     if (index === -1) return false;
 
     this.places.splice(index, 1);
+    const timestamp = this.now().toISOString();
+    this.trips = this.trips.map((trip) => {
+      const hadPlace = trip.placeIds.includes(id) || trip.cover?.placeId === id;
+      if (!hadPlace) return trip;
+      return {
+        ...trip,
+        placeIds: trip.placeIds.filter((placeId) => placeId !== id),
+        cover: trip.cover?.placeId === id ? null : trip.cover,
+        updatedAt: timestamp,
+      };
+    });
     this.persist();
     return true;
   }
 
   stats(): PlaceStats {
     return calculateStats(this.places);
+  }
+
+  listTrips(): Trip[] {
+    return sortTrips(this.trips);
+  }
+
+  getTrip(id: string): Trip | undefined {
+    return this.trips.find((trip) => trip.id === id);
+  }
+
+  createTrip(input: TripInput): Trip {
+    const timestamp = this.now().toISOString();
+    const trip: Trip = {
+      ...input,
+      id: randomUUID(),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    this.trips.push(trip);
+    return trip;
+  }
+
+  updateTrip(id: string, patch: TripUpdateInput): Trip | undefined {
+    const index = this.trips.findIndex((trip) => trip.id === id);
+    if (index === -1) return undefined;
+    const existing = this.trips[index]!;
+    const merged: Trip = {
+      ...existing,
+      ...patch,
+      id: existing.id,
+      createdAt: existing.createdAt,
+      updatedAt: this.now().toISOString(),
+    };
+    if (merged.cover && !merged.placeIds.includes(merged.cover.placeId)) merged.cover = null;
+    this.trips[index] = merged;
+    return merged;
+  }
+
+  removeTrip(id: string): boolean {
+    const index = this.trips.findIndex((trip) => trip.id === id);
+    if (index === -1) return false;
+    this.trips.splice(index, 1);
+    return true;
+  }
+
+  clearTripCoverImage(placeId: string, imageId: string): void {
+    const timestamp = this.now().toISOString();
+    this.trips = this.trips.map((trip) =>
+      trip.cover?.placeId === placeId && trip.cover.imageId === imageId
+        ? { ...trip, cover: null, updatedAt: timestamp }
+        : trip,
+    );
   }
 
   private load(): void {

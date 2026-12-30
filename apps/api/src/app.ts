@@ -3,10 +3,15 @@ import {
   placeInputSchema,
   placeListQuerySchema,
   placeUpdateSchema,
+  tripInputSchema,
+  tripUpdateSchema,
   type ApiErrorBody,
   type GeocodeResult,
   type Place,
   type PlaceListResponse,
+  type Trip,
+  type TripCover,
+  type TripListResponse,
 } from "@atlas/shared";
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
@@ -60,6 +65,35 @@ async function findPlaceOrThrow(store: UserPlaceStore, id: string): Promise<Plac
   const place = await store.get(id);
   if (!place) throw new ApiError(404, "PLACE_NOT_FOUND", "We couldn't find that place. It may have been removed.");
   return place;
+}
+
+async function findTripOrThrow(store: UserPlaceStore, id: string): Promise<Trip> {
+  const trip = await store.getTrip(id);
+  if (!trip) throw new ApiError(404, "TRIP_NOT_FOUND", "We couldn't find that chapter. It may have been removed.");
+  return trip;
+}
+
+async function assertTripPlaces(store: UserPlaceStore, placeIds: string[]): Promise<void> {
+  const found = await Promise.all(placeIds.map((placeId) => store.get(placeId)));
+  if (found.some((place) => !place)) {
+    throw new ApiError(422, "TRIP_PLACE_INVALID", "One of the selected places is no longer available.");
+  }
+}
+
+async function assertTripCover(
+  images: PlaceImageRepository | undefined,
+  userId: string,
+  cover: TripCover | null,
+  placeIds: string[],
+): Promise<void> {
+  if (!cover) return;
+  if (!placeIds.includes(cover.placeId) || !images) {
+    throw new ApiError(422, "TRIP_COVER_INVALID", "That cover photo is no longer available. Pick another one.");
+  }
+  const photos = await images.list(userId, cover.placeId);
+  if (!photos.some((photo) => photo.id === cover.imageId)) {
+    throw new ApiError(422, "TRIP_COVER_INVALID", "That cover photo is no longer available. Pick another one.");
+  }
 }
 
 /** Serves stored photo/video bytes with private caching and single-range support for seekable playback. */
@@ -180,6 +214,11 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
           "POST /api/places/:id/videos (requires an account)",
           "GET /api/places/:id/videos/:videoId (requires an account)",
           "DELETE /api/places/:id/videos/:videoId (requires an account)",
+          "GET /api/trips (requires an account)",
+          "POST /api/trips (requires an account)",
+          "GET /api/trips/:id (requires an account)",
+          "PATCH /api/trips/:id (requires an account)",
+          "DELETE /api/trips/:id (requires an account)",
           "GET /api/stats (requires an account)",
           "GET /api/geocode?q=&lang=en|fa",
         ],
@@ -266,8 +305,15 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
   app.delete("/api/places/:id/images/:imageId", async (c) => {
     const place = await findPlaceOrThrow(c.get("userPlaces"), requireId(c));
     if (!options.images) throw new ApiError(503, "IMAGE_STORAGE_UNAVAILABLE", "Photo storage is not configured.");
-    const removed = await options.images.remove(c.get("userId"), place.id, c.req.param("imageId"));
+    const imageId = c.req.param("imageId");
+    const removed = await options.images.remove(c.get("userId"), place.id, imageId);
     if (!removed) throw new ApiError(404, "IMAGE_NOT_FOUND", "We couldn't find that photo.");
+    try {
+      await c.get("userPlaces").clearTripCoverImage(place.id, imageId);
+    } catch (error) {
+      // The photo is already gone; a stale chapter cover is ignored until it is next edited.
+      console.error("[trips] Could not clear deleted photo from chapter covers:", error);
+    }
     return c.body(null, 204);
   });
 
@@ -361,6 +407,54 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
       // Preserve the successful place deletion; an orphaned video is not visible without its place.
       console.error("[videos] Could not clean up videos for deleted place:", error);
     }
+    return c.body(null, 204);
+  });
+
+  app.get("/api/trips", async (c) => {
+    const data = await c.get("userPlaces").listTrips();
+    const body: TripListResponse = { data };
+    return c.json(body);
+  });
+
+  app.post("/api/trips", async (c) => {
+    const store = c.get("userPlaces");
+    const input = parseWithSchema(tripInputSchema, await readJsonBody(c));
+    await assertTripPlaces(store, input.placeIds);
+    await assertTripCover(options.images, c.get("userId"), input.cover, input.placeIds);
+    const trip = await store.createTrip(input);
+    c.header("Location", `/api/trips/${trip.id}`);
+    return c.json({ data: trip }, 201);
+  });
+
+  app.get("/api/trips/:id", async (c) => {
+    const trip = await findTripOrThrow(c.get("userPlaces"), requireId(c));
+    return c.json({ data: trip });
+  });
+
+  app.patch("/api/trips/:id", async (c) => {
+    const store = c.get("userPlaces");
+    const existing = await findTripOrThrow(store, requireId(c));
+    const patch = parseWithSchema(tripUpdateSchema, await readJsonBody(c));
+    const placeIds = patch.placeIds ?? existing.placeIds;
+    if (patch.placeIds) await assertTripPlaces(store, patch.placeIds);
+    if (patch.cover !== undefined) {
+      await assertTripCover(options.images, c.get("userId"), patch.cover, placeIds);
+    }
+    const startDate = patch.startDate !== undefined ? patch.startDate : existing.startDate;
+    const endDate = patch.endDate !== undefined ? patch.endDate : existing.endDate;
+    if (startDate && endDate && endDate < startDate) {
+      throw new ApiError(422, "VALIDATION_ERROR", "Please check the highlighted fields.", {
+        endDate: ["End date must be on or after the start date"],
+      });
+    }
+    const updated = await store.updateTrip(existing.id, patch);
+    if (!updated) throw new ApiError(404, "TRIP_NOT_FOUND", "We couldn't find that chapter. It may have been removed.");
+    return c.json({ data: updated });
+  });
+
+  app.delete("/api/trips/:id", async (c) => {
+    const removed = await c.get("userPlaces").removeTrip(requireId(c));
+    if (!removed) throw new ApiError(404, "TRIP_NOT_FOUND", "We couldn't find that chapter. It may have been removed.");
     return c.body(null, 204);
   });
 

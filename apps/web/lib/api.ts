@@ -6,6 +6,10 @@ import type {
   PlaceListResponse,
   PlaceStats,
   PlaceUpdateInput,
+  Trip,
+  TripInput,
+  TripListResponse,
+  TripUpdateInput,
 } from "@atlas/shared";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "/backend").replace(/\/$/, "");
@@ -106,6 +110,28 @@ export async function updatePlace(id: string, patch: PlaceUpdateInput): Promise<
 
 export async function deletePlace(id: string): Promise<void> {
   await request<void>(`/api/places/${id}`, { method: "DELETE" });
+}
+
+export async function fetchTrips(): Promise<Trip[]> {
+  const response = await request<TripListResponse>("/api/trips");
+  return response.data;
+}
+
+export async function createTrip(input: TripInput): Promise<Trip> {
+  const response = await request<{ data: Trip }>("/api/trips", { method: "POST", body: input });
+  return response.data;
+}
+
+export async function updateTrip(id: string, patch: TripUpdateInput): Promise<Trip> {
+  const response = await request<{ data: Trip }>(`/api/trips/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: patch,
+  });
+  return response.data;
+}
+
+export async function deleteTrip(id: string): Promise<void> {
+  await request<void>(`/api/trips/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export async function geocodePlaces(query: string, signal?: AbortSignal, locale?: string): Promise<GeocodeResult[]> {

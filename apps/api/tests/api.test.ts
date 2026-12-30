@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { GeocodeResult, Place, PlaceInput, PlaceListResponse, PlaceStats } from "@atlas/shared";
+import type { GeocodeResult, Place, PlaceInput, PlaceListResponse, PlaceStats, Trip, TripListResponse } from "@atlas/shared";
 import type { PlaceImage, PlaceImageRepository } from "../src/images.js";
 import type { PlaceVideo, PlaceVideoRepository } from "../src/videos.js";
 import { afterEach, describe, expect, it } from "vitest";
@@ -533,6 +533,194 @@ describe("GET /api/stats", () => {
       averageRating: 4.5,
     });
     expect(data.byCategory).toEqual({ beach: 2, mountain: 2, city: 3, culture: 2, nature: 3, food: 2 });
+  });
+});
+
+describe("trip routes", () => {
+  it("creates, lists, updates and deletes chapters", async () => {
+    const { app, store } = makeApp();
+    const [first, second] = store.list();
+    expect(first && second).toBeTruthy();
+
+    const created = await app.request(
+      "/api/trips",
+      jsonRequest("POST", {
+        name: "  Spring in Japan  ",
+        notes: "  Cherry blossom route.  ",
+        startDate: "2026-03-24",
+        endDate: "2026-04-05",
+        placeIds: [first!.id],
+      }),
+    );
+    expect(created.status).toBe(201);
+    expect(created.headers.get("location")).toMatch(/^\/api\/trips\//);
+    const trip = ((await created.json()) as { data: Trip }).data;
+    expect(trip).toMatchObject({
+      name: "Spring in Japan",
+      notes: "Cherry blossom route.",
+      startDate: "2026-03-24",
+      endDate: "2026-04-05",
+      placeIds: [first!.id],
+      cover: null,
+      createdAt: fixedNow().toISOString(),
+    });
+
+    const listed = await app.request("/api/trips");
+    expect(((await listed.json()) as TripListResponse).data).toEqual([trip]);
+
+    const updated = await app.request(
+      `/api/trips/${trip.id}`,
+      jsonRequest("PATCH", { placeIds: [second!.id, first!.id], endDate: "2026-04-10" }),
+    );
+    expect(updated.status).toBe(200);
+    expect(((await updated.json()) as { data: Trip }).data).toMatchObject({
+      placeIds: [second!.id, first!.id],
+      endDate: "2026-04-10",
+      createdAt: trip.createdAt,
+    });
+
+    const fetched = await app.request(`/api/trips/${trip.id}`);
+    expect(fetched.status).toBe(200);
+
+    const deleted = await app.request(`/api/trips/${trip.id}`, { method: "DELETE" });
+    expect(deleted.status).toBe(204);
+    const missing = await app.request(`/api/trips/${trip.id}`, { method: "DELETE" });
+    expect(missing.status).toBe(404);
+  });
+
+  it("validates dates, duplicate stops and unknown places", async () => {
+    const { app, store } = makeApp();
+    const place = store.list()[0]!;
+
+    const badDates = await app.request(
+      "/api/trips",
+      jsonRequest("POST", { name: "Backwards", startDate: "2026-05-10", endDate: "2026-05-01" }),
+    );
+    expect(badDates.status).toBe(422);
+
+    const duplicate = await app.request(
+      "/api/trips",
+      jsonRequest("POST", { name: "Loop", placeIds: [place.id, place.id] }),
+    );
+    expect(duplicate.status).toBe(422);
+
+    const unknownPlace = await app.request(
+      "/api/trips",
+      jsonRequest("POST", { name: "Nowhere", placeIds: ["missing-place"] }),
+    );
+    expect(unknownPlace.status).toBe(422);
+    expect(((await unknownPlace.json()) as { error: { code: string } }).error.code).toBe("TRIP_PLACE_INVALID");
+
+    const created = await app.request(
+      "/api/trips",
+      jsonRequest("POST", { name: "Dated", startDate: "2026-05-10", endDate: "2026-05-12" }),
+    );
+    const trip = ((await created.json()) as { data: Trip }).data;
+    const backwardsPatch = await app.request(
+      `/api/trips/${trip.id}`,
+      jsonRequest("PATCH", { endDate: "2026-05-01" }),
+    );
+    expect(backwardsPatch.status).toBe(422);
+  });
+
+  it("validates cover photos and clears them when the photo or place is deleted", async () => {
+    const image: PlaceImage = {
+      id: "66a000000000000000000009",
+      name: "cover.jpg",
+      contentType: "image/jpeg",
+      size: 3,
+      uploadedAt: fixedNow().toISOString(),
+    };
+    let currentImages: PlaceImage[] = [image];
+    let removed = false;
+    const images: PlaceImageRepository = {
+      async count() { return currentImages.length; },
+      async list() { return currentImages; },
+      async upload() { return image; },
+      async read() { return null; },
+      async remove() { removed = true; currentImages = []; return true; },
+      async removeForPlace() { currentImages = []; },
+    };
+    const { app, store } = makeApp({ images });
+    const seeded = store.list();
+    const place = seeded[0]!;
+    const secondPlace = seeded[1]!;
+
+    const invalidCover = await app.request(
+      "/api/trips",
+      jsonRequest("POST", {
+        name: "Bad cover",
+        placeIds: [place.id],
+        cover: { placeId: secondPlace.id, imageId: image.id },
+      }),
+    );
+    expect(invalidCover.status).toBe(422);
+    expect(((await invalidCover.json()) as { error: { code: string } }).error.code).toBe("TRIP_COVER_INVALID");
+
+    const created = await app.request(
+      "/api/trips",
+      jsonRequest("POST", {
+        name: "Covered",
+        placeIds: [place.id],
+        cover: { placeId: place.id, imageId: image.id },
+      }),
+    );
+    expect(created.status).toBe(201);
+    const trip = ((await created.json()) as { data: Trip }).data;
+    expect(trip.cover).toEqual({ placeId: place.id, imageId: image.id });
+
+    const deletedImage = await app.request(`/api/places/${place.id}/images/${image.id}`, { method: "DELETE" });
+    expect(deletedImage.status).toBe(204);
+    expect(removed).toBe(true);
+    const afterImage = ((await (await app.request(`/api/trips/${trip.id}`)).json()) as { data: Trip }).data;
+    expect(afterImage.cover).toBeNull();
+
+    currentImages = [image];
+    await app.request(
+      `/api/trips/${trip.id}`,
+      jsonRequest("PATCH", {
+        placeIds: [place.id, secondPlace.id],
+        cover: { placeId: place.id, imageId: image.id },
+      }),
+    );
+    const deletedPlace = await app.request(`/api/places/${place.id}`, { method: "DELETE" });
+    expect(deletedPlace.status).toBe(204);
+    const afterPlace = ((await (await app.request(`/api/trips/${trip.id}`)).json()) as { data: Trip }).data;
+    expect(afterPlace.placeIds).toEqual([secondPlace.id]);
+    expect(afterPlace.cover).toBeNull();
+  });
+
+  it("keeps chapters private to each user", async () => {
+    const stores = new Map<string, PlaceStore>();
+    const repository = {
+      forUser(userId: string) {
+        let store = stores.get(userId);
+        if (!store) {
+          store = new PlaceStore({ filePath: null, seed: false, now: fixedNow });
+          stores.set(userId, store);
+        }
+        return store;
+      },
+      async ensureUser() {},
+    };
+    const app = createApp(repository, {
+      enableLogger: false,
+      getSession: async (headers) => ({ user: { id: headers.get("x-test-user") ?? "first-user" } }),
+    });
+    const created = await app.request("/api/trips", jsonRequest("POST", { name: "Private chapter" }));
+    expect(created.status).toBe(201);
+    const trip = ((await created.json()) as { data: Trip }).data;
+
+    const secondHeaders = { "x-test-user": "second-user" };
+    const list = await app.request("/api/trips", { headers: secondHeaders });
+    expect(((await list.json()) as TripListResponse).data).toEqual([]);
+    const read = await app.request(`/api/trips/${trip.id}`, { headers: secondHeaders });
+    expect(read.status).toBe(404);
+    const patch = await app.request(`/api/trips/${trip.id}`, {
+      ...jsonRequest("PATCH", { name: "Stolen" }),
+      headers: { "Content-Type": "application/json", ...secondHeaders },
+    });
+    expect(patch.status).toBe(404);
   });
 });
 

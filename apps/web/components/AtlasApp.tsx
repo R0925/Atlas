@@ -4,13 +4,25 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   calculateStats,
+  sortTrips,
   type Place,
   type PlaceCategory,
   type PlaceInput,
   type PlaceStatus,
+  type Trip,
+  type TripInput,
 } from "@atlas/shared";
 import { Check, CircleAlert, Info, LoaderCircle, LogOut, MapPin, Plus, UserRound, X } from "lucide-react";
-import { createPlace, deletePlace, fetchPlaces, updatePlace } from "@/lib/api";
+import {
+  createPlace,
+  createTrip,
+  deletePlace,
+  deleteTrip,
+  fetchPlaces,
+  fetchTrips,
+  updatePlace,
+  updateTrip,
+} from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { cx, roundCoordinate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
@@ -21,7 +33,9 @@ import { BrandMark } from "./BrandMark";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { PlaceDetail } from "./PlaceDetail";
 import { PlaceModal, type PlaceModalState } from "./PlaceModal";
-import { Sidebar } from "./Sidebar";
+import { Sidebar, type SidebarTab } from "./Sidebar";
+import { TripDetail } from "./TripDetail";
+import { TripModal, type TripModalState } from "./TripModal";
 
 function MapLoading() {
   const { t } = useI18n();
@@ -84,6 +98,13 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
   const [loading, setLoading] = useState(initialPlaces === null);
   const [error, setError] = useState<string | null>(null);
 
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [tripsLoading, setTripsLoading] = useState(true);
+  const [tripsError, setTripsError] = useState<string | null>(null);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>("places");
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [tripModal, setTripModal] = useState<TripModalState | null>(null);
+
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<PlaceCategory | "all">("all");
   const [status, setStatus] = useState<PlaceStatus | "all">("all");
@@ -106,6 +127,24 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
   const selectedPlace = useMemo(
     () => (selectedId ? places.find((place) => place.id === selectedId) ?? null : null),
     [places, selectedId],
+  );
+
+  const activeTrip = useMemo(
+    () => (selectedTripId ? trips.find((trip) => trip.id === selectedTripId) ?? null : null),
+    [trips, selectedTripId],
+  );
+
+  const tripStops = useMemo(() => {
+    if (!activeTrip) return [];
+    const placesById = new Map(places.map((place) => [place.id, place]));
+    return activeTrip.placeIds
+      .map((id) => placesById.get(id))
+      .filter((place): place is Place => Boolean(place));
+  }, [activeTrip, places]);
+
+  const mapRoute = useMemo(
+    () => (activeTrip ? { id: activeTrip.id, places: tripStops } : null),
+    [activeTrip, tripStops],
   );
 
   const hasFilters = search.trim().length > 0 || category !== "all" || status !== "all";
@@ -133,6 +172,39 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     } finally {
       setLoading(false);
     }
+  }, [t]);
+
+  const loadTrips = useCallback(async () => {
+    setTripsLoading(true);
+    setTripsError(null);
+    try {
+      const data = await fetchTrips();
+      setTrips(sortTrips(data));
+    } catch (loadError) {
+      setTripsError(errorMessage(loadError, t));
+    } finally {
+      setTripsLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTrips()
+      .then((data) => {
+        if (cancelled) return;
+        setTrips(sortTrips(data));
+        setTripsError(null);
+      })
+      .catch((loadError: unknown) => {
+        if (cancelled) return;
+        setTripsError(errorMessage(loadError, t));
+      })
+      .finally(() => {
+        if (!cancelled) setTripsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [t]);
 
   /* Only needed when the server-side fetch failed (e.g. API was still booting). */
@@ -205,9 +277,73 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     flyToPlace(place);
   }
 
+  function selectFromSidebar(place: Place) {
+    setSelectedTripId(null);
+    selectFromList(place);
+  }
+
   function selectFromMap(id: string) {
     setPinMode(false);
     setSelectedId(id);
+  }
+
+  function selectTrip(trip: Trip) {
+    setPinMode(false);
+    setSelectedId(null);
+    setTripModal(null);
+    setSelectedTripId(trip.id);
+    setSidebarTab("trips");
+    revealMap();
+  }
+
+  function closeTrip() {
+    setSelectedTripId(null);
+  }
+
+  function openTripCreate() {
+    setPinMode(false);
+    setModal(null);
+    setTripModal({ key: `create-trip-${Date.now()}`, mode: "create" });
+  }
+
+  function openTripEdit() {
+    if (!activeTrip) return;
+    setPinMode(false);
+    setTripModal({ key: `edit-trip-${activeTrip.id}-${Date.now()}`, mode: "edit", trip: activeTrip });
+  }
+
+  async function handleTripSubmit(input: TripInput, editingId?: string) {
+    if (editingId) {
+      const updated = await updateTrip(editingId, input);
+      setTrips((previous) => sortTrips(previous.map((trip) => (trip.id === updated.id ? updated : trip))));
+      setTripModal(null);
+      setSelectedTripId(updated.id);
+      notify(t("toast.tripUpdated", { name: updated.name }));
+      return;
+    }
+
+    const created = await createTrip(input);
+    setTrips((previous) => sortTrips([created, ...previous]));
+    setTripModal(null);
+    setSelectedId(null);
+    setSelectedTripId(created.id);
+    setSidebarTab("trips");
+    revealMap();
+    notify(t("toast.tripAdded", { name: created.name }));
+  }
+
+  async function handleTripDelete() {
+    if (!activeTrip) return;
+    const trip = activeTrip;
+    try {
+      await deleteTrip(trip.id);
+      setTrips((previous) => previous.filter((item) => item.id !== trip.id));
+      setSelectedTripId(null);
+      notify(t("toast.tripRemoved", { name: trip.name }));
+    } catch (deleteError) {
+      notify(errorMessage(deleteError, t), "error");
+      throw deleteError;
+    }
   }
 
   function togglePinMode() {
@@ -217,6 +353,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     }
     setSelectedId(null);
     setModal(null);
+    setTripModal(null);
     setPinMode(true);
   }
 
@@ -232,6 +369,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
 
   function openCreateModal() {
     setPinMode(false);
+    setTripModal(null);
     setModal({ key: `create-${Date.now()}`, mode: "create" });
   }
 
@@ -297,6 +435,16 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     try {
       await deletePlace(place.id);
       setPlaces((previous) => previous.filter((item) => item.id !== place.id));
+      setTrips((previous) =>
+        previous.map((trip) => {
+          if (!trip.placeIds.includes(place.id) && trip.cover?.placeId !== place.id) return trip;
+          return {
+            ...trip,
+            placeIds: trip.placeIds.filter((id) => id !== place.id),
+            cover: trip.cover?.placeId === place.id ? null : trip.cover,
+          };
+        }),
+      );
       setSelectedId(null);
       notify(t("toast.removed", { name: place.name }));
     } catch (deleteError) {
@@ -329,26 +477,36 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
       <Sidebar
         places={places}
         filteredPlaces={filteredPlaces}
+        trips={trips}
+        activeTab={sidebarTab}
         selectedId={selectedId}
+        selectedTripId={selectedTripId}
         loading={loading}
         error={error}
+        tripsLoading={tripsLoading}
+        tripsError={tripsError}
         search={search}
         category={category}
         status={status}
         hasFilters={hasFilters}
         sheetSnap={sheetSnap}
         sheetHandleProps={sheetHandleProps}
+        onTabChange={setSidebarTab}
         onSearchChange={(value) => applyFilters({ search: value })}
         onCategoryChange={(value) => applyFilters({ category: value })}
         onStatusChange={(value) => applyFilters({ status: value })}
-        onSelect={selectFromList}
+        onSelect={selectFromSidebar}
+        onSelectTrip={selectTrip}
+        onCreateTrip={openTripCreate}
         onRetry={() => void loadPlaces()}
+        onRetryTrips={() => void loadTrips()}
         onClearFilters={clearFilters}
       />
 
       <main className="atlas-stage absolute inset-0 h-full lg:relative lg:inset-auto lg:order-2 lg:h-full lg:min-h-0 lg:flex-1 lg:p-4 lg:ps-0 lg:ml-4">
         <MapView
           places={places}
+          route={mapRoute}
           selectedId={selectedId}
           focus={focus}
           pinMode={pinMode}
@@ -474,11 +632,31 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
             onRatingChange={handleRatingChange}
             onDelete={handleDelete}
           />
+        ) : activeTrip ? (
+          <TripDetail
+            key={activeTrip.id}
+            trip={activeTrip}
+            stops={tripStops}
+            onClose={closeTrip}
+            onEdit={openTripEdit}
+            onDelete={handleTripDelete}
+            onSelectPlace={selectFromList}
+          />
         ) : null}
       </main>
 
       {modal ? (
         <PlaceModal key={modal.key} state={modal} onClose={() => setModal(null)} onSubmit={handleModalSubmit} />
+      ) : null}
+
+      {tripModal ? (
+        <TripModal
+          key={tripModal.key}
+          state={tripModal}
+          places={places}
+          onClose={() => setTripModal(null)}
+          onSubmit={handleTripSubmit}
+        />
       ) : null}
 
       {toast ? (

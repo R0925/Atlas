@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { routeDistanceKm, sortTrips, tripDurationDays, type Trip } from "@atlas/shared";
 import {
   cx,
   formatCoordinates,
@@ -75,5 +76,42 @@ describe("pluralize", () => {
     expect(pluralize(1, "place")).toBe("place");
     expect(pluralize(0, "place")).toBe("places");
     expect(pluralize(3, "country", "countries")).toBe("countries");
+  });
+});
+
+describe("trip helpers", () => {
+  const base = {
+    notes: "",
+    startDate: null,
+    endDate: null,
+    placeIds: [],
+    cover: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  } satisfies Omit<Trip, "id" | "name">;
+
+  it("sorts dated chapters newest first and falls back to creation time", () => {
+    const trips: Trip[] = [
+      { ...base, id: "a", name: "Undated", createdAt: "2026-05-01T00:00:00.000Z" },
+      { ...base, id: "b", name: "Old", startDate: "2025-06-01", createdAt: "2025-01-01T00:00:00.000Z" },
+      { ...base, id: "c", name: "New", startDate: "2026-03-24", createdAt: "2025-02-01T00:00:00.000Z" },
+      { ...base, id: "d", name: "Undated newer", createdAt: "2026-06-01T00:00:00.000Z" },
+    ];
+    expect(sortTrips(trips).map((trip) => trip.id)).toEqual(["c", "b", "d", "a"]);
+  });
+
+  it("counts inclusive trip days", () => {
+    expect(tripDurationDays("2026-03-24", "2026-04-05")).toBe(13);
+    expect(tripDurationDays("2026-03-24", "2026-03-24")).toBe(1);
+    expect(tripDurationDays("2026-03-24", null)).toBeNull();
+    expect(tripDurationDays("2026-04-05", "2026-03-24")).toBeNull();
+  });
+
+  it("measures route distance along ordered stops", () => {
+    const paris = { lat: 48.8566, lng: 2.3522 };
+    const london = { lat: 51.5072, lng: -0.1276 };
+    expect(routeDistanceKm([paris])).toBe(0);
+    expect(routeDistanceKm([paris, london])).toBeGreaterThan(320);
+    expect(routeDistanceKm([paris, london])).toBeLessThan(360);
   });
 });

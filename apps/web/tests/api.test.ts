@@ -1,12 +1,15 @@
-import type { Place, PlaceInput } from "@atlas/shared";
+import type { Place, PlaceInput, Trip, TripInput } from "@atlas/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiClientError,
   createPlace,
+  createTrip,
   deletePlace,
+  deleteTrip,
   fetchPlaces,
   fetchPlaceImages,
   fetchStats,
+  fetchTrips,
   geocodePlaces,
   placeImageUrl,
   uploadPlaceImage,
@@ -16,6 +19,7 @@ import {
   placeVideoUrl,
   uploadPlaceVideo,
   updatePlace,
+  updateTrip,
 } from "../lib/api";
 
 const place: Place = {
@@ -187,6 +191,55 @@ describe("Atlas API client", () => {
     await expect(deletePlaceVideo("place-1", "video-1")).resolves.toBeUndefined();
     expect(fetchMock.mock.calls[2]?.[0]).toBe("/backend/api/places/place-1/videos/video-1");
     expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({ method: "DELETE", credentials: "include" });
+  });
+
+  it("lists, creates, updates and deletes chapters", async () => {
+    const trip: Trip = {
+      id: "trip-1",
+      name: "Spring in Japan",
+      notes: "Cherry blossom route.",
+      startDate: "2026-03-24",
+      endDate: "2026-04-05",
+      placeIds: ["plc_test"],
+      cover: null,
+      createdAt: "2026-06-01T12:00:00.000Z",
+      updatedAt: "2026-06-01T12:00:00.000Z",
+    };
+    const input: TripInput = {
+      name: "Spring in Japan",
+      notes: "Cherry blossom route.",
+      startDate: "2026-03-24",
+      endDate: "2026-04-05",
+      placeIds: ["plc_test"],
+      cover: null,
+    };
+    const fetchMock = mockFetch(async (url) => {
+      const method = fetchMock.mock.calls.at(-1)?.[1]?.method;
+      if (method === "DELETE") return new Response(null, { status: 204 });
+      if (url === "/backend/api/trips" && method === "POST") return jsonResponse({ data: trip }, 201);
+      if (url === "/backend/api/trips/trip-1" && method === "PATCH") {
+        return jsonResponse({ data: { ...trip, name: "Autumn in Japan" } });
+      }
+      return jsonResponse({ data: [trip] });
+    });
+
+    await expect(fetchTrips()).resolves.toEqual([trip]);
+    await expect(createTrip(input)).resolves.toEqual(trip);
+    await expect(updateTrip("trip-1", { name: "Autumn in Japan" })).resolves.toMatchObject({
+      name: "Autumn in Japan",
+    });
+    await expect(deleteTrip("trip-1")).resolves.toBeUndefined();
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/backend/api/trips");
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      method: "POST",
+      headers: expect.objectContaining({ "Content-Type": "application/json" }),
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual(input);
+    expect(fetchMock.mock.calls[2]?.[0]).toBe("/backend/api/trips/trip-1");
+    expect(fetchMock.mock.calls[2]?.[1]?.method).toBe("PATCH");
+    expect(fetchMock.mock.calls[3]?.[0]).toBe("/backend/api/trips/trip-1");
+    expect(fetchMock.mock.calls[3]?.[1]?.method).toBe("DELETE");
   });
 
   it("geocodes with an encoded query and forwards the abort signal", async () => {

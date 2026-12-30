@@ -163,10 +163,82 @@ export const geocodeQuerySchema = z.object({
   q: z.string().trim().min(2, "Search for at least 2 characters").max(120),
 });
 
+export const tripCoverSchema = z
+  .object({
+    placeId: z.string().min(1).max(80),
+    imageId: z.string().min(1).max(80),
+  })
+  .strict();
+
+const tripNameSchema = z.string().trim().min(1, "Give this chapter a name").max(80, "Keep the name under 80 characters");
+const tripNotesSchema = z.string().trim().max(1000, "Chapter notes can be up to 1,000 characters");
+const tripDateSchema = z.iso.date("Use a date in YYYY-MM-DD format").nullable();
+const tripPlaceIdsSchema = z
+  .array(z.string().min(1).max(80))
+  .max(50, "A chapter can have up to 50 places")
+  .refine((ids) => new Set(ids).size === ids.length, "Places cannot be repeated in a chapter");
+const tripCoverValueSchema = tripCoverSchema.nullable();
+
+function datesInOrder(value: { startDate?: string | null; endDate?: string | null }): boolean {
+  if (!value.startDate || !value.endDate) return true;
+  return value.endDate >= value.startDate;
+}
+
+export const tripInputSchema = z
+  .object({
+    name: tripNameSchema,
+    notes: tripNotesSchema.default(""),
+    startDate: tripDateSchema.default(null),
+    endDate: tripDateSchema.default(null),
+    placeIds: tripPlaceIdsSchema.default([]),
+    cover: tripCoverValueSchema.default(null),
+  })
+  .strict()
+  .refine(datesInOrder, {
+    message: "End date must be on or after the start date",
+    path: ["endDate"],
+  });
+
+export const tripUpdateSchema = z
+  .object({
+    name: tripNameSchema.optional(),
+    notes: tripNotesSchema.optional(),
+    startDate: tripDateSchema.optional(),
+    endDate: tripDateSchema.optional(),
+    placeIds: tripPlaceIdsSchema.optional(),
+    cover: tripCoverValueSchema.optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "Provide at least one field to update",
+  })
+  .refine(datesInOrder, {
+    message: "End date must be on or after the start date",
+    path: ["endDate"],
+  });
+
+export const tripSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    notes: z.string(),
+    startDate: z.string().nullable(),
+    endDate: z.string().nullable(),
+    placeIds: z.array(z.string()),
+    cover: tripCoverSchema.nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .strict();
+
 export type PlaceInput = z.infer<typeof placeInputSchema>;
 export type PlaceUpdateInput = z.infer<typeof placeUpdateSchema>;
 export type Place = z.infer<typeof placeSchema>;
 export type PlaceListQuery = z.infer<typeof placeListQuerySchema>;
+export type TripCover = z.infer<typeof tripCoverSchema>;
+export type TripInput = z.infer<typeof tripInputSchema>;
+export type TripUpdateInput = z.infer<typeof tripUpdateSchema>;
+export type Trip = z.infer<typeof tripSchema>;
 
 export interface PlaceListResponse {
   data: Place[];
@@ -174,6 +246,10 @@ export interface PlaceListResponse {
     total: number;
     filtered: number;
   };
+}
+
+export interface TripListResponse {
+  data: Trip[];
 }
 
 export interface PlaceStats {
@@ -249,4 +325,44 @@ export function normalizePlaceInput<T extends Partial<PlaceInput>>(input: T): T 
     result.rating = null;
   }
   return result;
+}
+
+/** Newest chapters first; undated chapters fall back to the most recently created. */
+export function sortTrips(trips: readonly Trip[]): Trip[] {
+  return [...trips].sort((a, b) => {
+    if (a.startDate && b.startDate && a.startDate !== b.startDate) return b.startDate.localeCompare(a.startDate);
+    if (a.startDate && !b.startDate) return -1;
+    if (!a.startDate && b.startDate) return 1;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+}
+
+/** Inclusive length of a dated chapter, or null when either date is missing/invalid. */
+export function tripDurationDays(startDate: string | null, endDate: string | null): number | null {
+  if (!startDate || !endDate) return null;
+  const start = Date.parse(`${startDate}T00:00:00Z`);
+  const end = Date.parse(`${endDate}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  return Math.round((end - start) / 86_400_000) + 1;
+}
+
+/** Great-circle distance between two coordinates in kilometres. */
+export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const earthRadiusKm = 6371;
+  const dLat = toRadians(b.lat - a.lat);
+  const dLng = toRadians(b.lng - a.lng);
+  const lat1 = toRadians(a.lat);
+  const lat2 = toRadians(b.lat);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * earthRadiusKm * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Total route distance along the ordered stops of a chapter. */
+export function routeDistanceKm(points: readonly { lat: number; lng: number }[]): number {
+  let total = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    total += haversineKm(points[index - 1]!, points[index]!);
+  }
+  return total;
 }

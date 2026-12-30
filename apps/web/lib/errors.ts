@@ -9,6 +9,12 @@ export function errorMessage(error: unknown, t: Translate): string {
         return t("errors.network");
       case "PLACE_NOT_FOUND":
         return t("errors.notFound");
+      case "TRIP_NOT_FOUND":
+        return t("errors.tripNotFound");
+      case "TRIP_PLACE_INVALID":
+        return t("errors.tripPlaceInvalid");
+      case "TRIP_COVER_INVALID":
+        return t("errors.tripCoverInvalid");
       case "GEOCODING_UNAVAILABLE":
         return t("errors.geocoding");
       case "IMAGE_TOO_LARGE":

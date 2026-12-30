@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import L, { type Map as LeafletMap } from "leaflet";
-import { AttributionControl, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { AttributionControl, MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LoaderCircle, LocateFixed, Maximize2, Minus, Plus } from "lucide-react";
 import { CATEGORY_META, type Place, type PlaceCategory } from "@atlas/shared";
@@ -21,8 +21,14 @@ export interface MapFocus {
   nonce: number;
 }
 
+export interface MapRoute {
+  id: string;
+  places: Place[];
+}
+
 interface MapViewProps {
   places: Place[];
+  route: MapRoute | null;
   selectedId: string | null;
   focus: MapFocus | null;
   pinMode: boolean;
@@ -92,19 +98,50 @@ function fitAllPlaces(map: LeafletMap, places: Place[], animate = true): void {
   });
 }
 
+function fitRoute(map: LeafletMap, routePlaces: Place[]): void {
+  if (routePlaces.length === 0) return;
+  if (routePlaces.length === 1) {
+    const only = routePlaces[0]!;
+    map.flyTo(centerAboveSheet(map, only.lat, only.lng, 8), 8, { duration: 1 });
+    return;
+  }
+  const bounds = L.latLngBounds(routePlaces.map((place) => [place.lat, place.lng] as [number, number]));
+  const size = map.getSize();
+  const inset = sheetInset(map);
+  const compact = size.x < 640 || size.y - inset < 430;
+  const topPadding = compact ? 78 : 80;
+  const bottomPadding =
+    inset > 0
+      ? Math.min(inset + 28, Math.max(0, size.y - topPadding - 130))
+      : compact
+        ? 96
+        : 90;
+  map.flyToBounds(bounds, {
+    paddingTopLeft: compact ? [30, topPadding] : [56, topPadding],
+    paddingBottomRight: compact ? [34, bottomPadding] : [72, bottomPadding],
+    maxZoom: 8,
+    duration: 1,
+    animate: true,
+  });
+}
+
 function MapBridge({
   places,
+  route,
   pinMode,
   onMapClick,
   focus,
 }: {
   places: Place[];
+  route: MapRoute | null;
   pinMode: boolean;
   onMapClick: (lat: number, lng: number) => void;
   focus: MapFocus | null;
 }) {
   const map = useMap();
   const initialFitDone = useRef(false);
+  const lastRouteId = useRef<string | null>(null);
+  const lastRouteCount = useRef(0);
 
   useMapEvents({
     click(event) {
@@ -124,6 +161,19 @@ function MapBridge({
     const zoom = focus.zoom ?? 6.5;
     map.flyTo(centerAboveSheet(map, focus.lat, focus.lng, zoom), zoom, { duration: 1.05 });
   }, [focus, map]);
+
+  /* Frame the active chapter's route whenever it changes or its stops are edited. */
+  useEffect(() => {
+    if (!route) {
+      lastRouteId.current = null;
+      lastRouteCount.current = 0;
+      return;
+    }
+    if (lastRouteId.current === route.id && lastRouteCount.current === route.places.length) return;
+    lastRouteId.current = route.id;
+    lastRouteCount.current = route.places.length;
+    fitRoute(map, route.places);
+  }, [map, route]);
 
   return null;
 }
@@ -186,6 +236,7 @@ function MapTools({ places, onNotify }: { places: Place[]; onNotify: MapViewProp
 
 export default function MapView({
   places,
+  route,
   selectedId,
   focus,
   pinMode,
@@ -194,6 +245,10 @@ export default function MapView({
   onNotify,
 }: MapViewProps) {
   const { t } = useI18n();
+  const routePositions = useMemo(
+    () => (route ? route.places.map((place) => [place.lat, place.lng] as [number, number]) : []),
+    [route],
+  );
   const icons = useMemo(() => {
     const glyphs = Object.fromEntries(
       ALL_CATEGORIES.map((category) => [category, renderToStaticMarkup(<CategoryIcon category={category} />)]),
@@ -242,6 +297,21 @@ export default function MapView({
         />
         <AttributionControl position="bottomleft" prefix={false} />
 
+        {routePositions.length > 1 ? (
+          <>
+            <Polyline
+              positions={routePositions}
+              pathOptions={{ color: "#FBF6EC", weight: 8, opacity: 0.85, lineCap: "round", lineJoin: "round" }}
+              interactive={false}
+            />
+            <Polyline
+              positions={routePositions}
+              pathOptions={{ color: "#E2634A", weight: 4, opacity: 0.95, dashArray: "1 10", lineCap: "round" }}
+              interactive={false}
+            />
+          </>
+        ) : null}
+
         {places.map((place) => {
           const selected = place.id === selectedId;
           return (
@@ -257,7 +327,7 @@ export default function MapView({
           );
         })}
 
-        <MapBridge places={places} pinMode={pinMode} onMapClick={onMapClick} focus={focus} />
+        <MapBridge places={places} route={route} pinMode={pinMode} onMapClick={onMapClick} focus={focus} />
         <MapTools places={places} onNotify={onNotify} />
       </MapContainer>
     </div>

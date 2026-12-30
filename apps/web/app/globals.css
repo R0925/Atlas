@@ -495,3 +495,105 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Date picker (react-multi-date-picker)                                     */
+/* -------------------------------------------------------------------------- */
+
+.atlas-datepicker-container .rmdp-input {
+  font-family: var(--font-sans);
+}
+
+.atlas-datepicker.rmdp-wrapper {
+  border: 1px solid var(--color-line) !important;
+  border-radius: 18px !important;
+  background: var(--color-cream) !important;
+  box-shadow: 0 24px 60px -24px rgba(28, 42, 36, 0.55) !important;
+  padding: 8px !important;
+  font-family: var(--font-sans) !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-calendar {
+  padding: 6px !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-header {
+  padding: 6px 0 8px !important;
+  font-family: var(--font-display);
+  font-size: 14px !important;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-header-values span {
+  padding: 0 4px !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-week-day {
+  color: var(--color-muted) !important;
+  font-size: 10.5px !important;
+  font-weight: 700;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-day,
+.atlas-datepicker.rmdp-wrapper .rmdp-week-day {
+  height: 32px !important;
+  width: 32px !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-day span {
+  border-radius: 11px !important;
+  font-size: 12.5px !important;
+  font-weight: 600;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-day {
+  color: var(--color-ink) !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-day.rmdp-deactive {
+  color: rgba(108, 118, 111, 0.38) !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-day.rmdp-today span {
+  background-color: rgba(227, 165, 63, 0.2) !important;
+  color: #8e5c16 !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-day.rmdp-selected span:not(.highlight) {
+  background-color: var(--color-coral) !important;
+  box-shadow: none !important;
+  color: #fff !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-day:not(.rmdp-disabled):not(.rmdp-day-hidden) span:hover {
+  background-color: var(--color-sage) !important;
+  color: var(--color-forest) !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-day.rmdp-selected span:hover {
+  background-color: #cf513a !important;
+  color: #fff !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-arrow {
+  border-color: var(--color-forest) !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-arrow-container:hover {
+  background-color: var(--color-sage) !important;
+  box-shadow: none !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-arrow-container:hover .rmdp-arrow {
+  border-color: var(--color-forest) !important;
+}
+
+.atlas-datepicker.rmdp-wrapper .rmdp-arrow-container.disabled .rmdp-arrow {
+  border-color: var(--color-line-strong) !important;
+}
+
+/* The picker renders its own LTR week rows; mirror the calendar chrome in RTL. */
+.atlas-datepicker.rmdp-wrapper .rmdp-calendar.rmdp-rtl {
+  direction: rtl;
+}
