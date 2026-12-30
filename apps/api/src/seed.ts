@@ -20,7 +20,7 @@ export const SEED_PLACES: SeedPlace[] = [
   {
     name: "Amalfi Coast",
     country: "Italy",
-    category: "beach",
+    category: "nature",
     status: "visited",
     notes:
       "Lemon groves, pastel villages clinging to the cliffs, and a long swim at Marina Grande. Take the ferry between towns instead of the bus — the view from the water is unbeatable.",
@@ -80,7 +80,7 @@ export const SEED_PLACES: SeedPlace[] = [
   {
     name: "Lofoten Islands",
     country: "Norway",
-    category: "mountain",
+    category: "nature",
     status: "planned",
     notes:
       "Booked a red fisherman's cabin in Reine for September. Hoping to hike Reinebringen and catch the northern lights. Bring every warm layer I own.",
@@ -104,7 +104,7 @@ export const SEED_PLACES: SeedPlace[] = [
   {
     name: "Santorini",
     country: "Greece",
-    category: "beach",
+    category: "nature",
     status: "planned",
     notes:
       "Saving this one for a late-May trip: Oia before the cruise crowds arrive, a caldera sail, and lazy afternoons on the black-sand beaches.",
@@ -152,7 +152,7 @@ export const SEED_PLACES: SeedPlace[] = [
   {
     name: "Queenstown",
     country: "New Zealand",
-    category: "mountain",
+    category: "nature",
     status: "dreaming",
     notes:
       "Jet boats, the Routeburn Track, and a very large burger. The kind of place that deserves a proper three-week road trip.",

@@ -56,12 +56,12 @@ const MapView = dynamic(() => import("./MapView"), {
 });
 
 const PLACE_ZOOM: Record<PlaceCategory, number> = {
-  beach: 7,
-  mountain: 6,
   city: 7.5,
   culture: 7.5,
   nature: 6,
   food: 7.5,
+  fun: 8,
+  stay: 8.5,
 };
 
 type ToastTone = "success" | "error" | "info";

@@ -26,7 +26,7 @@ const place: Place = {
   id: "plc_test",
   name: "Mount Fuji",
   country: "Japan",
-  category: "mountain",
+  category: "fun",
   status: "planned",
   notes: "Sunrise from the summit.",
   lat: 35.3606,
@@ -39,7 +39,7 @@ const place: Place = {
 const input: PlaceInput = {
   name: "Mount Fuji",
   country: "Japan",
-  category: "mountain",
+  category: "fun",
   status: "planned",
   notes: "Sunrise from the summit.",
   lat: 35.3606,

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GeocodeResult, Place, PlaceInput, PlaceListResponse, PlaceStats, Trip, TripListResponse } from "@atlas/shared";
@@ -13,7 +13,7 @@ const fixedNow = () => new Date("2026-06-01T12:00:00.000Z");
 const sampleInput: PlaceInput = {
   name: "  Mount Fuji  ",
   country: "Japan",
-  category: "mountain",
+  category: "fun",
   status: "planned",
   notes: "  Sunrise from the summit.  ",
   lat: 35.3606,
@@ -160,7 +160,7 @@ describe("GET /api/places", () => {
 
     const combined = await app.request("/api/places?status=dreaming&category=nature");
     const combinedBody = (await combined.json()) as PlaceListResponse;
-    expect(combinedBody.data.map((place) => place.name)).toEqual(["Patagonia"]);
+    expect(combinedBody.data.map((place) => place.name)).toEqual(["Queenstown", "Patagonia"]);
   });
 
   it("rejects invalid filter values", async () => {
@@ -185,7 +185,7 @@ describe("POST /api/places", () => {
     expect(data).toMatchObject({
       name: "Mount Fuji",
       country: "Japan",
-      category: "mountain",
+      category: "fun",
       status: "planned",
       notes: "Sunrise from the summit.",
       lat: 35.3606,
@@ -532,7 +532,7 @@ describe("GET /api/stats", () => {
       countries: 14,
       averageRating: 4.5,
     });
-    expect(data.byCategory).toEqual({ beach: 2, mountain: 2, city: 3, culture: 2, nature: 3, food: 2 });
+    expect(data.byCategory).toEqual({ city: 3, culture: 2, nature: 7, food: 2, fun: 0, stay: 0 });
   });
 });
 
@@ -725,6 +725,26 @@ describe("trip routes", () => {
 });
 
 describe("PlaceStore persistence", () => {
+
+  it("maps legacy beach and mountain categories to nature when loading", () => {
+    const directory = mkdtempSync(join(tmpdir(), "atlas-api-"));
+    temporaryDirectories.push(directory);
+    const filePath = join(directory, "places.json");
+    const base = {
+      ...sampleInput,
+      createdAt: "2026-06-01T12:00:00.000Z",
+      updatedAt: "2026-06-01T12:00:00.000Z",
+    };
+    const legacy = [
+      { ...base, id: "11111111-1111-4111-8111-111111111111", category: "beach" },
+      { ...base, id: "22222222-2222-4222-8222-222222222222", category: "mountain" },
+    ];
+    writeFileSync(filePath, JSON.stringify(legacy), "utf8");
+
+    const store = new PlaceStore({ filePath, seed: false, now: fixedNow });
+    expect(store.get("11111111-1111-4111-8111-111111111111")?.category).toBe("nature");
+    expect(store.get("22222222-2222-4222-8222-222222222222")?.category).toBe("nature");
+  });
   it("writes to disk and reloads existing data", () => {
     const directory = mkdtempSync(join(tmpdir(), "atlas-api-"));
     temporaryDirectories.push(directory);

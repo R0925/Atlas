@@ -191,7 +191,7 @@ Status codes: `400` invalid JSON, `401` missing/invalid session, `404` unknown p
   "id": "uuid",
   "name": "Kyoto",            // 1–80 chars, trimmed
   "country": "Japan",         // up to 80 chars, may be empty
-  "category": "culture",      // beach | mountain | city | culture | nature | food
+  "category": "culture",      // city | culture | nature | food | fun | stay
   "status": "visited",        // dreaming | planned | visited
   "notes": "…",               // markdown-style blocks, up to 10,000 chars
   "lat": 35.0116,             // -90..90
@@ -248,6 +248,7 @@ Browser flows (sign up, sign in/out, private per-user journals, first-account le
 - **Accounts** use Better Auth with password hashing and expiring database-backed sessions; Google OAuth is optional. Configure a Google OAuth Web client and authorize `{BETTER_AUTH_URL}/api/auth/callback/google` (locally: `http://localhost:4000/api/auth/callback/google`). Email verification and password-reset flows are not enabled until an email delivery service is configured. Use HTTPS and a strong `BETTER_AUTH_SECRET` in production.
 - **Map tiles** come from OpenStreetMap’s standard tile servers, which are fine for development and light personal use. Point `TileLayer` in `MapView.tsx` at a commercial provider (Mapbox, MapTiler, Stadia, CARTO, …) before running real traffic.
 - **Geocoding** uses the public Nominatim service through the API, with an in-memory cache of the 100 most recent searches per language. It requires outbound network access; when it is unavailable the app falls back to manual coordinates or dropping a pin. Review [Nominatim’s usage policy](https://operations.osmfoundation.org/policies/nominatim/) for anything beyond personal use.
+- **Categories** are city, culture, nature (including beaches and mountains), food, fun (bowling, billiards, hangouts, and friends' homes), and stay (hotels, cabins, and camping). Places saved with the old beach/mountain categories are read as nature; the legacy JSON import file is never modified.
 - **Languages** are English and Persian. The UI chrome is translated; seeded and user-entered place content (names, countries, notes) is shown as stored. Adding a language means adding a dictionary in `lib/i18n/dictionaries/`, a `LOCALE_META` entry, and (if it is RTL) checking the mirrored utilities.
 - **Themes** are Atlas Classic (default) and Cozy Vintage. To add another theme, add its id and metadata to `lib/themes.ts`, add the `theme.<id>.label` and `theme.<id>.description` keys to both dictionaries, and add a `:root[data-theme="<id>"]` block in `app/globals.css` overriding the shared color/effect tokens. The switcher, cookie persistence, and theme picker update automatically.
 - **MongoDB availability.** The API requires MongoDB to be running. Use a managed MongoDB service or configure backups before hosting anything important; the legacy JSON is preserved as an import source but is not kept in sync after migration.

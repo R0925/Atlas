@@ -163,18 +163,18 @@ export const en = {
   "timeline.countSummary": "{count} journal entries in your timeline",
 
   /* Categories */
-  "category.beach.label": "Beach escape",
-  "category.beach.short": "Beach",
-  "category.mountain.label": "Mountain retreat",
-  "category.mountain.short": "Mountain",
   "category.city.label": "City break",
   "category.city.short": "City",
   "category.culture.label": "Culture & history",
   "category.culture.short": "Culture",
-  "category.nature.label": "Nature & wilderness",
+  "category.nature.label": "Nature, beaches & mountains",
   "category.nature.short": "Nature",
   "category.food.label": "Food & drink",
   "category.food.short": "Food",
+  "category.fun.label": "Fun & hangouts",
+  "category.fun.short": "Fun",
+  "category.stay.label": "Stay & lodging",
+  "category.stay.short": "Stay",
 
   /* Statuses */
   "status.dreaming.label": "Dreaming",

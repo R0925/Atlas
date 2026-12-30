@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import {
   calculateStats,
   normalizePlaceInput,
-  placeSchema,
+  persistedPlaceSchema,
   sortTrips,
   type Place,
   type PlaceInput,
@@ -19,7 +19,7 @@ import { z } from "zod";
 import { SEED_PLACES } from "./seed.js";
 import type { PlaceRepository } from "./repository.js";
 
-const storedPlacesSchema = z.array(placeSchema);
+const storedPlacesSchema = z.array(persistedPlaceSchema);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface PlaceStoreOptions {

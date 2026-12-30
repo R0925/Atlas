@@ -162,18 +162,18 @@ export const fa: Dictionary = {
   "timeline.countSummary": "{count} نوشته در خط زمانی دفتر شما",
 
   /* Categories */
-  "category.beach.label": "فرار به ساحل",
-  "category.beach.short": "ساحل",
-  "category.mountain.label": "خلوت در کوهستان",
-  "category.mountain.short": "کوهستان",
   "category.city.label": "سفر شهری",
   "category.city.short": "شهر",
   "category.culture.label": "فرهنگ و تاریخ",
   "category.culture.short": "فرهنگ",
-  "category.nature.label": "طبیعت و سرزمین‌های وحش",
+  "category.nature.label": "طبیعت، ساحل و کوهستان",
   "category.nature.short": "طبیعت",
   "category.food.label": "غذا و نوشیدنی",
   "category.food.short": "غذا",
+  "category.fun.label": "تفریح و دورهمی",
+  "category.fun.short": "تفریح",
+  "category.stay.label": "اقامت و هتل",
+  "category.stay.short": "اقامت",
 
   /* Statuses */
   "status.dreaming.label": "در رویا",

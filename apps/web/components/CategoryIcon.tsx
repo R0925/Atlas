@@ -1,21 +1,21 @@
 import {
+  BedDouble,
   Building2,
   Landmark,
-  Mountain,
+  PartyPopper,
   Trees,
   UtensilsCrossed,
-  Waves,
   type LucideIcon,
 } from "lucide-react";
 import type { PlaceCategory } from "@atlas/shared";
 
 export const CATEGORY_ICONS: Record<PlaceCategory, LucideIcon> = {
-  beach: Waves,
-  mountain: Mountain,
   city: Building2,
   culture: Landmark,
   nature: Trees,
   food: UtensilsCrossed,
+  fun: PartyPopper,
+  stay: BedDouble,
 };
 
 interface CategoryIconProps {

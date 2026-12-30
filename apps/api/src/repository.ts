@@ -3,8 +3,9 @@ import { existsSync, readFileSync } from "node:fs";
 import type { Collection, Db } from "mongodb";
 import {
   calculateStats,
+  normalizeCategory,
   normalizePlaceInput,
-  placeSchema,
+  persistedPlaceSchema,
   sortTrips,
   type Place,
   type PlaceInput,
@@ -17,7 +18,7 @@ import {
 } from "@atlas/shared";
 import { z } from "zod";
 
-const storedPlacesSchema = z.array(placeSchema);
+const storedPlacesSchema = z.array(persistedPlaceSchema);
 
 export type Awaitable<T> = T | Promise<T>;
 
@@ -169,25 +170,30 @@ class MongoUserPlaceStore implements UserPlaceStore {
   }
 
   async list(filters: PlaceListQuery = {}): Promise<Place[]> {
-    const places = await this.places.find({ userId: this.userId }).sort({ updatedAt: -1 }).toArray();
+    const documents = await this.places.find({ userId: this.userId }).sort({ updatedAt: -1 }).toArray();
     const query = filters.q?.trim().toLowerCase();
     const country = filters.country?.trim().toLowerCase();
-    return places
+    return documents
+      .map((place) => this.toPlace(place))
       .filter((place) => {
         if (filters.category && place.category !== filters.category) return false;
         if (filters.status && place.status !== filters.status) return false;
         if (country && place.country.toLowerCase() !== country) return false;
         if (query && !`${place.name} ${place.country} ${place.notes}`.toLowerCase().includes(query)) return false;
         return true;
-      })
-      .map(({ _id: _mongoId, userId: _userId, ...place }) => place);
+      });
   }
 
   async get(id: string): Promise<Place | undefined> {
     const place = await this.places.findOne({ userId: this.userId, id });
     if (!place) return undefined;
-    const { _id: _mongoId, userId: _userId, ...result } = place;
-    return result;
+    return this.toPlace(place);
+  }
+
+  /** Older documents may still carry beach/mountain; expose them as nature. */
+  private toPlace(document: PlaceDocument & { _id?: unknown }): Place {
+    const { _id: _mongoId, userId: _userId, ...place } = document;
+    return { ...place, category: normalizeCategory(place.category) };
   }
 
   async create(input: PlaceInput): Promise<Place> {

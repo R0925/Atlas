@@ -5,39 +5,38 @@ import { z } from "zod";
 /* -------------------------------------------------------------------------- */
 
 export const CATEGORY_KEYS = [
-  "beach",
-  "mountain",
   "city",
   "culture",
   "nature",
   "food",
+  "fun",
+  "stay",
 ] as const;
 
 export type PlaceCategory = (typeof CATEGORY_KEYS)[number];
+
+/** Older journals stored beaches and mountains separately; both now live under nature. */
+export const LEGACY_CATEGORY_MAP = {
+  beach: "nature",
+  mountain: "nature",
+} as const;
+
+export type LegacyPlaceCategory = keyof typeof LEGACY_CATEGORY_MAP;
+
+export function normalizeCategory(value: string): PlaceCategory {
+  if (value in LEGACY_CATEGORY_MAP) return LEGACY_CATEGORY_MAP[value as LegacyPlaceCategory];
+  return value as PlaceCategory;
+}
 
 export interface CategoryMeta {
   label: string;
   shortLabel: string;
   color: string;
   softColor: string;
-  icon: "waves" | "mountain" | "building" | "landmark" | "trees" | "utensils";
+  icon: "building" | "landmark" | "trees" | "utensils" | "party" | "bed";
 }
 
 export const CATEGORY_META: Record<PlaceCategory, CategoryMeta> = {
-  beach: {
-    label: "Beach escape",
-    shortLabel: "Beach",
-    color: "#D99A2B",
-    softColor: "#FBF1DC",
-    icon: "waves",
-  },
-  mountain: {
-    label: "Mountain retreat",
-    shortLabel: "Mountain",
-    color: "#3F7D6A",
-    softColor: "#E4F0EB",
-    icon: "mountain",
-  },
   city: {
     label: "City break",
     shortLabel: "City",
@@ -62,9 +61,23 @@ export const CATEGORY_META: Record<PlaceCategory, CategoryMeta> = {
   food: {
     label: "Food & drink",
     shortLabel: "Food",
-    color: "#C44A6A",
-    softColor: "#F9E4EA",
+    color: "#E58A2B",
+    softColor: "#FCEBDD",
     icon: "utensils",
+  },
+  fun: {
+    label: "Fun & hangouts",
+    shortLabel: "Fun",
+    color: "#D9468F",
+    softColor: "#FBE2EF",
+    icon: "party",
+  },
+  stay: {
+    label: "Stay & lodging",
+    shortLabel: "Stay",
+    color: "#B06A35",
+    softColor: "#F6E7D8",
+    icon: "bed",
   },
 };
 
@@ -153,6 +166,13 @@ export const placeSchema = z
     updatedAt: z.iso.datetime(),
   })
   .strict();
+
+/** Reads places persisted before beach/mountain were merged into nature. */
+export const persistedPlaceSchema = placeSchema.extend({
+  category: z
+    .union([placeCategorySchema, z.enum(["beach", "mountain"])])
+    .transform((value) => normalizeCategory(value)),
+});
 
 export const placeListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
