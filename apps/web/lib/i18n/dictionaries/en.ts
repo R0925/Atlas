@@ -105,6 +105,35 @@ export const en = {
   "topbar.emptyMapTitle": "Your map is a blank canvas",
   "topbar.emptyMapBody": "Use “Drop a pin” to save your first place.",
 
+  /* First-run tour */
+  "tour.progress": "{{current}} of {{total}}",
+  "tour.next": "Next",
+  "tour.back": "Back",
+  "tour.done": "Start exploring",
+  "tour.stop": "Stop",
+  "tour.replay": "Show app tour",
+  "tour.welcome.title": "Welcome to Atlas",
+  "tour.welcome.body":
+    "Your private travel journal. Drop places on the map, keep notes and photos, plan chapters, and revisit them on a scrapbook timeline.",
+  "tour.add.title": "Add a place",
+  "tour.add.body":
+    "Search for a destination or enter it yourself, then add notes, a status, a rating, and photos or videos.",
+  "tour.pin.title": "Drop a pin",
+  "tour.pin.body":
+    "Prefer the map? Turn this on, then click anywhere to create a place right where you pointed.",
+  "tour.tabs.title": "Places, chapters & timeline",
+  "tour.tabs.body":
+    "Browse your places, group them into trip chapters, or open the scrapbook timeline of everything you've saved.",
+  "tour.status.title": "Track your story",
+  "tour.status.body":
+    "Filter places by Dreaming, Planning, or Visited, and mark each place as you go.",
+  "tour.categories.title": "Browse by kind",
+  "tour.categories.body":
+    "Narrow the list by category — city, culture, nature, food, fun, or stay.",
+  "tour.account.title": "Make it yours",
+  "tour.account.body":
+    "Open this menu to switch themes, change between English and Persian, replay this tour, or sign out.",
+
   /* Toasts */
   "toast.updated": "{name} updated.",
   "toast.added": "{name} added to your atlas.",

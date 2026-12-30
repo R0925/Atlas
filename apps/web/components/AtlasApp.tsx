@@ -12,7 +12,7 @@ import {
   type Trip,
   type TripInput,
 } from "@atlas/shared";
-import { Check, CircleAlert, Info, LoaderCircle, LogOut, MapPin, Plus, UserRound, X } from "lucide-react";
+import { Check, CircleAlert, Compass, Info, LoaderCircle, LogOut, MapPin, Plus, UserRound, X } from "lucide-react";
 import {
   createPlace,
   createTrip,
@@ -29,6 +29,7 @@ import { useI18n } from "@/lib/i18n/client";
 import { useSheetDrawer } from "@/lib/useSheetDrawer";
 import type { AuthUser } from "@/lib/auth";
 import type { MapFocus } from "./MapView";
+import { AppTour } from "./AppTour";
 import { BrandMark } from "./BrandMark";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ThemeSwitcher } from "./ThemeSwitcher";
@@ -116,6 +117,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
   const [modal, setModal] = useState<PlaceModalState | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [tourReplay, setTourReplay] = useState(0);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const focusNonce = useRef(0);
@@ -528,6 +530,17 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     setAccountMenuOpen((open) => !open);
   }
 
+  function startTour() {
+    setAccountMenuOpen(false);
+    setSidebarTab("places");
+    setSelectedId(null);
+    setSelectedTripId(null);
+    setModal(null);
+    setTripModal(null);
+    setPinMode(false);
+    setTourReplay((nonce) => nonce + 1);
+  }
+
   function accountMenu() {
     if (!accountMenuOpen) return null;
     return (
@@ -556,6 +569,14 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
           <div className="my-1 border-t border-line" />
           <LanguageSwitcher variant="menu" />
           <div className="my-1 border-t border-line" />
+          <button
+            type="button"
+            onClick={startTour}
+            className="flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+          >
+            <Compass className="h-4 w-4 text-muted" aria-hidden="true" />
+            {t("tour.replay")}
+          </button>
           <button
             type="button"
             onClick={async () => {
@@ -626,6 +647,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
             <button
               type="button"
               data-account-menu-trigger
+              data-tour="account"
               onClick={(event) => toggleAccountMenu(event.currentTarget)}
               aria-label={t("auth.accountMenu")}
               aria-haspopup="menu"
@@ -647,6 +669,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
           <div className="pointer-events-auto flex items-center gap-2">
             <button
               type="button"
+              data-tour="pin"
               onClick={togglePinMode}
               aria-pressed={pinMode}
               title={pinMode ? t("topbar.cancelPinTitle") : t("topbar.dropPinTitle")}
@@ -664,6 +687,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
 
             <button
               type="button"
+              data-tour="add"
               onClick={openCreateModal}
               className={cx(
                 overlayButtonBase,
@@ -678,6 +702,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
               <button
                 type="button"
                 data-account-menu-trigger
+                data-tour="account"
                 onClick={(event) => toggleAccountMenu(event.currentTarget)}
                 aria-label={t("auth.accountMenu")}
                 aria-haspopup="menu"
@@ -752,6 +777,8 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
           onSubmit={handleTripSubmit}
         />
       ) : null}
+
+      <AppTour userId={user.id} ready={!loading} replayNonce={tourReplay} />
 
       {toast ? (
         <div

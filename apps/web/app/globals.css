@@ -724,3 +724,168 @@
 .atlas-datepicker.rmdp-wrapper .rmdp-calendar.rmdp-rtl {
   direction: rtl;
 }
+
+/* -------------------------------------------------------------------------- */
+/*  First-run tour (driver.js)                                                */
+/* -------------------------------------------------------------------------- */
+
+.driver-popover.atlas-tour {
+  all: unset;
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 1000000000;
+  width: min(320px, calc(100vw - 28px));
+  padding: 18px 20px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  box-shadow: 0 28px 70px -30px rgba(24, 40, 33, 0.6);
+  pointer-events: auto;
+}
+
+.driver-popover.atlas-tour.atlas-tour-rtl {
+  direction: rtl;
+  text-align: start;
+}
+
+.driver-popover.atlas-tour .driver-popover-title {
+  display: block;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+}
+
+.driver-popover.atlas-tour .driver-popover-description {
+  display: block;
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.65;
+  color: var(--color-muted);
+}
+
+.driver-popover.atlas-tour .driver-popover-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  text-align: start;
+}
+
+.driver-popover.atlas-tour .driver-popover-progress-text {
+  margin-inline-end: auto;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.driver-popover.atlas-tour .driver-popover-navigation-btns {
+  display: flex;
+  flex-grow: 0;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.driver-popover.atlas-tour .driver-popover-footer-btn,
+.driver-popover.atlas-tour .driver-popover-close-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.driver-popover.atlas-tour .driver-popover-footer-btn:hover,
+.driver-popover.atlas-tour .driver-popover-close-btn:hover {
+  background: var(--color-paper);
+}
+
+.driver-popover.atlas-tour .driver-popover-footer-btn:focus-visible,
+.driver-popover.atlas-tour .driver-popover-close-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-forest) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.driver-popover.atlas-tour .driver-popover-next-btn,
+.driver-popover.atlas-tour .driver-popover-done-btn {
+  border-color: transparent;
+  background: var(--color-coral);
+  color: #fff;
+  box-shadow: 0 10px 22px -12px rgba(226, 99, 74, 0.95);
+}
+
+.driver-popover.atlas-tour .driver-popover-next-btn:hover,
+.driver-popover.atlas-tour .driver-popover-done-btn:hover {
+  background: var(--color-coral-strong);
+}
+
+.driver-popover.atlas-tour .driver-popover-btn-disabled {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.driver-popover.atlas-tour .driver-popover-close-btn {
+  order: 3;
+  color: var(--color-muted);
+}
+
+.driver-popover.atlas-tour .driver-popover-arrow {
+  border: 5px solid var(--color-cream);
+}
+
+.driver-popover.atlas-tour .driver-popover-arrow-side-left {
+  border-top-color: transparent;
+  border-bottom-color: transparent;
+  border-right-color: transparent;
+}
+
+.driver-popover.atlas-tour .driver-popover-arrow-side-right {
+  border-top-color: transparent;
+  border-bottom-color: transparent;
+  border-left-color: transparent;
+}
+
+.driver-popover.atlas-tour .driver-popover-arrow-side-top {
+  border-bottom-color: transparent;
+  border-left-color: transparent;
+  border-right-color: transparent;
+}
+
+.driver-popover.atlas-tour .driver-popover-arrow-side-bottom {
+  border-top-color: transparent;
+  border-left-color: transparent;
+  border-right-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-fade .driver-overlay,
+  .driver-fade .driver-popover {
+    animation: none;
+  }
+}

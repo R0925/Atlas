@@ -333,6 +333,7 @@ export function Sidebar({
 
         {/* Places / Chapters / Timeline tabs */}
         <div
+          data-tour="tabs"
           className="relative mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1 lg:mt-4"
           role="tablist"
           aria-label={t("sidebar.aria")}
@@ -405,6 +406,7 @@ export function Sidebar({
 
             {/* Status segmented control */}
             <div
+              data-tour="status"
               className="relative mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1"
               role="group"
               aria-label={t("sidebar.statusGroup")}
@@ -439,6 +441,7 @@ export function Sidebar({
 
             {/* Category chips */}
             <div
+              data-tour="categories"
               inert={peeked}
               className="scrollbar-none -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0"
             >
