@@ -8,7 +8,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 
 - **Interactive map** — Leaflet with OpenStreetMap tiles, colour-coded pins per category, a label on the selected pin, fly-to animation, “fit all places”, and browser geolocation.
 - **Add places three ways** — search a destination with autocomplete (OpenStreetMap Nominatim, proxied and cached by the API), type the details by hand, or enter **pin-drop mode** and click straight on the map.
-- **Full journal workflow** — switch status (Dreaming / Planning / Visited), set a 1–5 star rating (cleared automatically when a place is not visited), write up to 2,000 characters of notes, attach up to 24 photos and 12 videos per place in a gallery, edit anything, and delete with a confirmation step.
+- **Full journal workflow** — switch status (Dreaming / Planning / Visited), set a 1–5 star rating (cleared automatically when a place is not visited), write structured field notes (titles, headings, paragraphs, bulleted/numbered lists, checklists, and quotes) up to 10,000 characters, attach up to 24 photos and 12 videos per place in a gallery, edit anything, and delete with a confirmation step.
 - **Find and filter** — free-text search across names, countries, and notes, status segments with counts, category chips, and a combined empty state with a “clear filters” shortcut.
 - **Trips & chapters** — group places into named, optionally dated chapters with notes and a cover photo chosen from any stop's gallery. Reorder the route stops, see stop/visited/distance totals and a timeline, and view the chapter's route drawn across the map.
 - **Stats at a glance** — total places, countries, visited count, and average rating.
@@ -61,6 +61,8 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       │   ├── MapView.tsx      # Leaflet map, markers, active route line, map tools (client-only, ssr: false)
 │       │   ├── PlaceDetail.tsx  # selected place panel: status, rating, notes, gallery, edit/delete
 │       │   ├── PlaceModal.tsx   # create/edit dialog with destination autocomplete
+│       │   ├── RichNotesEditor.tsx # block-based field notes editor (titles, paragraphs, lists, checklists)
+│       │   ├── NotesView.tsx    # read-only structured notes with tappable checklists
 │       │   ├── TripDetail.tsx   # chapter panel: cover, timeline, stats, route, edit/delete
 │       │   ├── TripModal.tsx    # create/edit chapter dialog with stop ordering and cover picker
 │       │   ├── AtlasDatePicker.tsx # Gregorian/LTR and Jalali/RTL date picker
@@ -73,8 +75,8 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       │   ├── auth.ts          # same-origin session/sign-in/sign-up/sign-out client
 │       │   ├── sheet.ts         # mobile drawer snap heights + flick/nearest snap selection
 │       │   ├── useSheetDrawer.ts # pointer-driven drawer state, writes --atlas-sheet-height
-│       │   ├── api.ts, calendar.ts, format.ts, errors.ts, validation.ts, ui.ts
-│       ├── tests                # 61 Vitest tests (auth, i18n, formatting, calendar, API client, drawer snaps)
+│       │   ├── api.ts, calendar.ts, format.ts, notes.ts, errors.ts, validation.ts, ui.ts
+│       ├── tests                # 66 Vitest tests (auth, i18n, formatting, calendar, notes, API client, drawer snaps)
 │       └── next.config.ts       # /backend/* → API_URL rewrite, globalNotFound
 └── packages
     └── shared                   # @atlas/shared (compiled to dist/ with tsc)
@@ -184,7 +186,7 @@ Status codes: `400` invalid JSON, `401` missing/invalid session, `404` unknown p
   "country": "Japan",         // up to 80 chars, may be empty
   "category": "culture",      // beach | mountain | city | culture | nature | food
   "status": "visited",        // dreaming | planned | visited
-  "notes": "…",               // up to 2,000 chars
+  "notes": "…",               // markdown-style blocks, up to 10,000 chars
   "lat": 35.0116,             // -90..90
   "lng": 135.7681,            // -180..180
   "rating": 5,                // 1–5 integer or null; must be null unless status is "visited"
@@ -229,7 +231,7 @@ pnpm test
 
 - `apps/api/tests/api.test.ts` — tests covering session-required routes, user isolation, photo and video gallery upload/read/delete (including video range requests), place and chapter CRUD, chapter cover/place cleanup, validation, filtering, stats, persistence, geocoding, and error envelopes. Tests run against the Hono app in-process with an in-memory store.
 - `apps/api/tests/geocode.test.ts` — 1 test checking that `accept-language` reaches Nominatim and that cache entries are kept separate per language.
-- `apps/web/tests/` — 61 tests, including `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `format.test.ts` (including trip sorting, duration, and route distance helpers), `calendar.test.ts` (Gregorian/Jalali conversion round-trips), `api.test.ts` (including photo/video multipart and trip requests), and `sheet.test.ts`.
+- `apps/web/tests/` — 66 tests, including `auth.test.ts` (email, Google OAuth initiation, session and sign-out requests), `i18n.test.ts`, `format.test.ts` (including trip sorting, duration, and route distance helpers), `calendar.test.ts` (Gregorian/Jalali conversion round-trips), `notes.test.ts` (block parsing, serialization, and checklist toggles), `api.test.ts` (including photo/video multipart and trip requests), and `sheet.test.ts`.
 
 Browser flows (sign up, sign in/out, private per-user journals, first-account legacy import, CRUD, filters, pin-drop mode, language switching, desktop/mobile LTR and RTL, and the mobile drawer's drag/tap/scroll behaviour) were verified manually in headless Chrome. Photo and video upload/list/read/delete and cross-user isolation were verified against MongoDB/GridFS, along with trip CRUD, cover cleanup, and per-user trip isolation. Password reset and email verification are not enabled because no mail service is configured.
 

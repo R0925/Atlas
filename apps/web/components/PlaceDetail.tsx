@@ -25,6 +25,7 @@ import {
 } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { CategoryIcon } from "./CategoryIcon";
+import { NotesView } from "./NotesView";
 import { cx } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
 import { STATUS_STYLES } from "@/lib/ui";
@@ -35,15 +36,25 @@ interface PlaceDetailProps {
   onEdit: () => void;
   onStatusChange: (status: PlaceStatus) => Promise<void>;
   onRatingChange: (rating: number | null) => Promise<void>;
+  onNotesChange: (notes: string) => Promise<void>;
   onDelete: () => Promise<void>;
 }
 
 type Pending = "status" | "rating" | "delete" | null;
 
-export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingChange, onDelete }: PlaceDetailProps) {
+export function PlaceDetail({
+  place,
+  onClose,
+  onEdit,
+  onStatusChange,
+  onRatingChange,
+  onNotesChange,
+  onDelete,
+}: PlaceDetailProps) {
   const { t, count, formatCoordinates, formatDate, formatNumber, formatRating } = useI18n();
   const meta = CATEGORY_META[place.category];
   const [pending, setPending] = useState<Pending>(null);
+  const [notesPending, setNotesPending] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [images, setImages] = useState<PlaceImage[]>([]);
   const [imagesLoading, setImagesLoading] = useState(true);
@@ -360,11 +371,19 @@ export function PlaceDetail({ place, onClose, onEdit, onStatusChange, onRatingCh
               {t("detail.edit")}
             </button>
           </div>
-          {place.notes ? (
-            <p className="mt-2 whitespace-pre-line text-[13px] leading-[1.72] text-ink/85">{place.notes}</p>
-          ) : (
-            <p className="mt-2 text-[13px] italic leading-relaxed text-muted/70">{t("detail.noNotes")}</p>
-          )}
+          <NotesView
+            notes={place.notes}
+            pending={notesPending}
+            onToggleChecklist={async (next) => {
+              if (notesPending) return;
+              setNotesPending(true);
+              try {
+                await onNotesChange(next);
+              } finally {
+                setNotesPending(false);
+              }
+            }}
+          />
         </div>
 
         {/* Photo & video gallery */}

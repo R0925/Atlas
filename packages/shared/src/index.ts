@@ -104,13 +104,15 @@ export const placeCategorySchema = z.enum(CATEGORY_KEYS);
 export const placeStatusSchema = z.enum(STATUS_KEYS);
 export const ratingSchema = z.number().int().min(1).max(5).nullable();
 
+export const PLACE_NOTES_MAX = 10000;
+
 export const placeInputSchema = z
   .object({
     name: z.string().trim().min(1, "Give this place a name").max(80, "Keep the name under 80 characters"),
     country: z.string().trim().max(80, "Keep the country under 80 characters").default(""),
     category: placeCategorySchema,
     status: placeStatusSchema,
-    notes: z.string().trim().max(2000, "Notes can be up to 2,000 characters").default(""),
+    notes: z.string().trim().max(PLACE_NOTES_MAX, "Notes can be up to 10,000 characters").default(""),
     lat: z.number().min(-90, "Latitude must be between -90 and 90").max(90, "Latitude must be between -90 and 90"),
     lng: z
       .number()
@@ -126,7 +128,7 @@ export const placeUpdateSchema = z
     country: z.string().trim().max(80, "Keep the country under 80 characters").optional(),
     category: placeCategorySchema.optional(),
     status: placeStatusSchema.optional(),
-    notes: z.string().trim().max(2000, "Notes can be up to 2,000 characters").optional(),
+    notes: z.string().trim().max(PLACE_NOTES_MAX, "Notes can be up to 10,000 characters").optional(),
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional(),
     rating: ratingSchema.optional(),

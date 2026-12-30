@@ -429,6 +429,16 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     }
   }
 
+  async function handleNotesChange(notes: string) {
+    if (!selectedPlace) return;
+    try {
+      const updated = await updatePlace(selectedPlace.id, { notes });
+      setPlaces((previous) => previous.map((place) => (place.id === updated.id ? updated : place)));
+    } catch (updateError) {
+      notify(errorMessage(updateError, t), "error");
+    }
+  }
+
   async function handleDelete() {
     if (!selectedPlace) return;
     const place = selectedPlace;
@@ -630,6 +640,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
             onEdit={openEditModal}
             onStatusChange={handleStatusChange}
             onRatingChange={handleRatingChange}
+            onNotesChange={handleNotesChange}
             onDelete={handleDelete}
           />
         ) : activeTrip ? (

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CATEGORY_KEYS,
   CATEGORY_META,
+  PLACE_NOTES_MAX,
   STATUS_KEYS,
   placeInputSchema,
   type GeocodeResult,
@@ -20,6 +21,7 @@ import { useI18n } from "@/lib/i18n/client";
 import { STATUS_STYLES } from "@/lib/ui";
 import { serverFieldMessage, validationMessage } from "@/lib/validation";
 import { CategoryIcon } from "./CategoryIcon";
+import { RichNotesEditor } from "./RichNotesEditor";
 
 export type PlaceModalState =
   | { key: string; mode: "create"; initialCoords?: { lat: number; lng: number } }
@@ -557,20 +559,16 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
               label={t("modal.notes")}
               htmlFor="place-notes"
               error={fieldErrors.notes}
-              hint={t("modal.notesCounter", { count: formatNumber(notes.length), max: formatNumber(2000) })}
+              hint={t("modal.notesCounter", { count: formatNumber(notes.length), max: formatNumber(PLACE_NOTES_MAX) })}
             >
-              <textarea
+              <RichNotesEditor
                 id="place-notes"
                 value={notes}
-                rows={4}
-                maxLength={2000}
-                onChange={(event) => {
-                  setNotes(event.target.value);
+                onChange={(value) => {
+                  setNotes(value);
                   clearError("notes");
                 }}
-                aria-invalid={Boolean(fieldErrors.notes)}
-                placeholder={t("modal.notesPlaceholder")}
-                className="w-full resize-none rounded-xl border border-line bg-white/75 px-3.5 py-3 text-[13.5px] font-medium leading-relaxed text-ink placeholder:text-muted/50 transition-colors focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                invalid={Boolean(fieldErrors.notes)}
               />
             </Field>
 
