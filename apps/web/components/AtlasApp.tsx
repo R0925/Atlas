@@ -94,7 +94,7 @@ function matchesFilters(place: Place, filters: FilterState): boolean {
 
 export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
   const { t, count, formatNumber } = useI18n();
-  const { rootRef, snap: sheetSnap, revealMap, handleProps: sheetHandleProps } = useSheetDrawer();
+  const { rootRef, snap: sheetSnap, revealMap, minimize, handleProps: sheetHandleProps } = useSheetDrawer();
   const [places, setPlaces] = useState<Place[]>(initialPlaces ?? []);
   const [loading, setLoading] = useState(initialPlaces === null);
   const [error, setError] = useState<string | null>(null);
@@ -356,6 +356,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     setModal(null);
     setTripModal(null);
     setPinMode(true);
+    minimize();
   }
 
   const handleMapClick = useCallback((lat: number, lng: number) => {

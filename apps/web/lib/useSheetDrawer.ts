@@ -101,6 +101,12 @@ export function useSheetDrawer() {
     if (snapRef.current === "expanded") animateTo("mid");
   }, [animateTo]);
 
+  /* Mobile-only: collapse the drawer to its peek height to uncover the map (e.g. pin-drop mode). */
+  const minimize = useCallback(() => {
+    if (isDesktopViewport()) return;
+    if (snapRef.current !== "peek") animateTo("peek");
+  }, [animateTo]);
+
   /* Keep the snap height in sync with the viewport; desktop ignores the variable entirely. */
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -222,6 +228,7 @@ export function useSheetDrawer() {
     rootRef,
     snap,
     revealMap,
+    minimize,
     handleProps: {
       onPointerDown: handlePointerDown,
       onPointerMove: handlePointerMove,
