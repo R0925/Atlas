@@ -77,6 +77,7 @@ export function AuthGate() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<DictionaryKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pendingProvider, setPendingProvider] = useState<string | null>(null);
@@ -132,6 +133,10 @@ export function AuthGate() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    if (mode === "sign-up" && password !== confirmPassword) {
+      setError("auth.errorPasswordMismatch");
+      return;
+    }
     setSubmitting(true);
     try {
       const authenticated =
@@ -164,6 +169,7 @@ export function AuthGate() {
       setSession(null);
       setMode("sign-in");
       setPassword("");
+      setConfirmPassword("");
       setError(null);
       setPendingProvider(null);
       return true;
@@ -365,6 +371,26 @@ export function AuthGate() {
                   </span>
                 </label>
 
+                {mode === "sign-up" ? (
+                  <label className="block">
+                    <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.confirmPassword")}</span>
+                    <span className="relative block">
+                      <LockKeyhole className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
+                      <input
+                        autoComplete="new-password"
+                        required
+                        type="password"
+                        minLength={8}
+                        maxLength={128}
+                        value={confirmPassword}
+                        onChange={(event) => setConfirmPassword(event.target.value)}
+                        placeholder={t("auth.confirmPasswordPlaceholder")}
+                        className="h-12 w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[14px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                      />
+                    </span>
+                  </label>
+                ) : null}
+
                 <button
                   type="submit"
                   disabled={busy}
@@ -381,6 +407,7 @@ export function AuthGate() {
                   type="button"
                   onClick={() => {
                     setMode(mode === "sign-in" ? "sign-up" : "sign-in");
+                    setConfirmPassword("");
                     setError(null);
                   }}
                   className="font-extrabold text-forest underline decoration-forest/25 underline-offset-4 hover:text-forest-dark"
