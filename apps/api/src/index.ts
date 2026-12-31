@@ -4,6 +4,7 @@ import { MongoClient } from "mongodb";
 import { serve } from "@hono/node-server";
 import { createAtlasAuth } from "./auth.js";
 import { createApp } from "./app.js";
+import { resolveOAuthConfig } from "./oauth.js";
 import { MongoPlaceImageRepository } from "./images.js";
 import { MongoPlaceRepository } from "./repository.js";
 import { MongoPlaceVideoRepository } from "./videos.js";
@@ -46,11 +47,11 @@ try {
     legacyFilePath: resolve(process.cwd(), process.env.DATA_FILE ?? "data/places.json"),
   });
   await places.ensureIndexes();
-  const auth = createAtlasAuth({ client, db, places });
+  const oauth = resolveOAuthConfig();
+  const auth = createAtlasAuth({ client, db, places, oauth });
   const images = new MongoPlaceImageRepository(db);
   const videos = new MongoPlaceVideoRepository(db);
-  const googleAuthEnabled = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
-  const app = createApp(places, { auth, googleAuthEnabled, images, videos });
+  const app = createApp(places, { auth, oauthProviders: oauth.providers, images, videos });
   const server = serve({ fetch: app.fetch, port }, (info) => {
     console.log(`Atlas API listening on http://localhost:${info.port}`);
     console.log(`Connected to MongoDB database "${db.databaseName}" at ${mongoUri.replace(/:\/\/[^@/]+@/, "://[redacted]@")}`);

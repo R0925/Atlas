@@ -59,12 +59,23 @@ afterEach(() => {
 });
 
 describe("service routes", () => {
-  it("reports enabled sign-in providers without exposing OAuth credentials", async () => {
+  it("reports enabled OAuth2 providers without exposing credentials", async () => {
     const store = new PlaceStore({ filePath: null, seed: false, now: fixedNow });
-    const app = createApp(store, { enableLogger: false, googleAuthEnabled: true });
+    const app = createApp(store, {
+      enableLogger: false,
+      oauthProviders: [
+        { id: "google", name: "Google", icon: "google" },
+        { id: "github", name: "GitHub", icon: "github" },
+      ],
+    });
     const response = await app.request("/api/auth/providers");
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ google: true });
+    expect(await response.json()).toEqual({
+      providers: [
+        { id: "google", name: "Google", icon: "google" },
+        { id: "github", name: "GitHub", icon: "github" },
+      ],
+    });
   });
 
   it("requires a session to access private journals", async () => {

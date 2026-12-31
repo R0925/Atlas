@@ -1,16 +1,27 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, BookOpen, LoaderCircle, LockKeyhole, Mail, MapPin, ShieldCheck, Star, UserRound } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  LoaderCircle,
+  LockKeyhole,
+  Mail,
+  MapPin,
+  ShieldCheck,
+  Star,
+  UserRound,
+} from "lucide-react";
 import {
   AuthRequestError,
   getAuthProviders,
   getAuthSession,
-  getGoogleSignInUrl,
+  getOAuthSignInUrl,
   signInWithEmail,
   signOut,
   signUpWithEmail,
   type AuthSession,
+  type OAuthProviderInfo,
 } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/client";
 import type { DictionaryKey } from "@/lib/i18n/dictionaries";
@@ -42,21 +53,55 @@ function GoogleMark() {
   );
 }
 
+function GitHubMark() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="currentColor">
+      <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.29-1.69-1.29-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+    </svg>
+  );
+}
+
+function ProviderMark({ provider }: { provider: OAuthProviderInfo }) {
+  if (provider.icon === "google") return <GoogleMark />;
+  if (provider.icon === "github") return <GitHubMark />;
+  return <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />;
+}
+
 export function AuthGate() {
   const { t } = useI18n();
   const [session, setSession] = useState<AuthSession | null>(null);
   const [checking, setChecking] = useState(true);
-  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [providers, setProviders] = useState<OAuthProviderInfo[]>([]);
+  const [providersLoaded, setProvidersLoaded] = useState(false);
   const [mode, setMode] = useState<AuthMode>("sign-in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<DictionaryKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [googlePending, setGooglePending] = useState(false);
+  const [pendingProvider, setPendingProvider] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get("error");
+    if (oauthError) {
+      queueMicrotask(() => {
+        if (!cancelled) {
+          setError(oauthError === "access_denied" ? "auth.errorCancelled" : "auth.errorOAuth");
+        }
+      });
+      params.delete("error");
+      params.delete("error_description");
+      const query = params.toString();
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+      );
+    }
+
     getAuthSession()
       .then((current) => {
         if (!cancelled) setSession(current);
@@ -67,13 +112,18 @@ export function AuthGate() {
       .finally(() => {
         if (!cancelled) setChecking(false);
       });
+
     getAuthProviders()
-      .then((providers) => {
-        if (!cancelled) setGoogleEnabled(providers.google);
+      .then((result) => {
+        if (!cancelled) setProviders(Array.isArray(result.providers) ? result.providers : []);
       })
       .catch(() => {
-        if (!cancelled) setGoogleEnabled(false);
+        if (!cancelled) setProviders([]);
+      })
+      .finally(() => {
+        if (!cancelled) setProvidersLoaded(true);
       });
+
     return () => {
       cancelled = true;
     };
@@ -84,9 +134,10 @@ export function AuthGate() {
     setError(null);
     setSubmitting(true);
     try {
-      const authenticated = mode === "sign-up"
-        ? await signUpWithEmail(name.trim(), email.trim(), password)
-        : await signInWithEmail(email.trim(), password);
+      const authenticated =
+        mode === "sign-up"
+          ? await signUpWithEmail(name.trim(), email.trim(), password)
+          : await signInWithEmail(email.trim(), password);
       setSession(authenticated);
     } catch (requestError) {
       setError(authErrorKey(requestError));
@@ -95,15 +146,15 @@ export function AuthGate() {
     }
   }
 
-  async function handleGoogleSignIn() {
+  async function handleOAuthSignIn(provider: OAuthProviderInfo) {
     setError(null);
-    setGooglePending(true);
+    setPendingProvider(provider.id);
     try {
-      const url = await getGoogleSignInUrl(window.location.href);
+      const url = await getOAuthSignInUrl(provider.id, window.location.href);
       window.location.assign(url);
     } catch (requestError) {
       setError(authErrorKey(requestError));
-      setGooglePending(false);
+      setPendingProvider(null);
     }
   }
 
@@ -113,6 +164,8 @@ export function AuthGate() {
       setSession(null);
       setMode("sign-in");
       setPassword("");
+      setError(null);
+      setPendingProvider(null);
       return true;
     } catch {
       return false;
@@ -123,15 +176,17 @@ export function AuthGate() {
     return <AtlasApp initialPlaces={null} user={session.user} onSignOut={handleSignOut} />;
   }
 
+  const busy = submitting || pendingProvider !== null;
+
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-paper px-4 pb-8 pt-20 sm:px-6 lg:flex lg:items-center lg:py-8">
+    <main className="relative h-dvh overflow-x-hidden overflow-y-auto overscroll-contain bg-paper px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(5rem+env(safe-area-inset-top))] sm:px-6 lg:flex lg:justify-center lg:py-8">
       <div className="pointer-events-none absolute inset-0 [background-image:var(--atlas-body-image)]" />
       <div className="absolute end-4 top-4 z-20 flex items-center gap-2 sm:end-6 sm:top-6">
         <ThemeSwitcher />
         <LanguageSwitcher />
       </div>
 
-      <div className="relative mx-auto grid w-full max-w-[1180px] grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(400px,0.9fr)] lg:gap-12 xl:gap-20">
+      <div className="relative mx-auto grid w-full max-w-[1180px] grid-cols-1 content-center items-center gap-8 lg:my-auto lg:grid-cols-[minmax(0,1.1fr)_minmax(400px,0.9fr)] lg:gap-12 xl:gap-20">
         <section className="relative hidden min-h-[680px] flex-col overflow-hidden rounded-[34px] bg-forest-dark p-10 text-cream shadow-[0_35px_90px_-40px_rgba(16,39,31,0.55)] lg:flex xl:p-14">
           <div className="pointer-events-none absolute -end-28 -top-28 h-[430px] w-[430px] rounded-full border border-white/[0.08]" />
           <div className="pointer-events-none absolute -end-12 -top-12 h-[300px] w-[300px] rounded-full border border-white/[0.1]" />
@@ -198,7 +253,7 @@ export function AuthGate() {
             </div>
           </div>
 
-          {checking ? (
+          {checking || !providersLoaded ? (
             <div className="flex min-h-[420px] items-center justify-center gap-3 text-muted" role="status">
               <LoaderCircle className="h-5 w-5 animate-spin text-forest" />
               <span className="text-[13px] font-semibold">{t("auth.checking")}</span>
@@ -215,24 +270,46 @@ export function AuthGate() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void handleGoogleSignIn()}
-                disabled={!googleEnabled || googlePending || submitting}
-                title={!googleEnabled ? t("auth.googleSetupNeeded") : undefined}
-                className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-2xl border border-line bg-white px-4 text-[12.5px] font-extrabold text-ink shadow-[0_5px_15px_-12px_rgba(28,42,36,0.55)] transition-colors hover:border-line-strong hover:bg-paper/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35 disabled:cursor-not-allowed disabled:opacity-55"
-              >
-                {googlePending ? <LoaderCircle className="h-[18px] w-[18px] animate-spin" /> : <GoogleMark />}
-                {t(googlePending ? "auth.googleWorking" : "auth.continueWithGoogle")}
-              </button>
-              {!googleEnabled ? (
-                <p className="mt-2 text-center text-[10px] leading-relaxed text-muted/75">{t("auth.googleSetupNeeded")}</p>
+              {error ? (
+                <p className="mb-5 rounded-xl border border-coral/25 bg-coral/10 px-3.5 py-3 text-[12.5px] font-semibold leading-relaxed text-danger" role="alert">
+                  {t(error)}
+                </p>
               ) : null}
-              <div className="my-5 flex items-center gap-3" aria-hidden="true">
-                <span className="h-px flex-1 bg-line" />
-                <span className="text-[9px] font-extrabold uppercase tracking-[0.15em] text-muted/65">{t("auth.orEmail")}</span>
-                <span className="h-px flex-1 bg-line" />
-              </div>
+
+              {providers.length > 0 ? (
+                <>
+                  <div className="space-y-3">
+                    {providers.map((provider) => {
+                      const pending = pendingProvider === provider.id;
+                      return (
+                        <button
+                          key={provider.id}
+                          type="button"
+                          onClick={() => void handleOAuthSignIn(provider)}
+                          disabled={busy}
+                          className="group inline-flex h-12 w-full items-center gap-3 rounded-2xl border border-line bg-white px-4 text-[12.5px] font-extrabold text-ink shadow-[0_5px_15px_-12px_rgba(28,42,36,0.55)] transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px hover:border-line-strong hover:bg-paper/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35 disabled:cursor-wait disabled:opacity-65"
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center text-ink">
+                            {pending ? <LoaderCircle className="h-[18px] w-[18px] animate-spin" /> : <ProviderMark provider={provider} />}
+                          </span>
+                          <span className="flex-1 text-start">
+                            {t(pending ? "auth.redirectingTo" : "auth.continueWithProvider", { provider: provider.name })}
+                          </span>
+                          {pending ? null : (
+                            <ArrowRight className="h-4 w-4 text-muted/70 transition-transform duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+               
+                  <div className="my-5 flex items-center gap-3" aria-hidden="true">
+                    <span className="h-px flex-1 bg-line" />
+                    <span className="text-[9px] font-extrabold uppercase tracking-[0.15em] text-muted/65">{t("auth.orEmail")}</span>
+                    <span className="h-px flex-1 bg-line" />
+                  </div>
+                </>
+              ) : null}
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 {mode === "sign-up" ? (
@@ -288,20 +365,13 @@ export function AuthGate() {
                   </span>
                 </label>
 
-                {error ? (
-                  <p className="rounded-xl border border-coral/25 bg-coral/10 px-3.5 py-3 text-[12.5px] font-semibold leading-relaxed text-danger" role="alert">
-                    {t(error)}
-                  </p>
-                ) : null}
-
                 <button
                   type="submit"
-                  disabled={submitting || googlePending}
+                  disabled={busy}
                   className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 text-[13px] font-bold text-cream shadow-[0_12px_28px_-18px_rgba(28,42,36,0.7)] transition-colors hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60"
                 >
                   {t(submitting ? "auth.working" : mode === "sign-in" ? "auth.signIn" : "auth.createAccount")}
                   {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4 rtl:rotate-180" />}
-
                 </button>
               </form>
 

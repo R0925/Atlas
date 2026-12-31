@@ -10,8 +10,16 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+export type OAuthProviderIcon = "google" | "github" | "generic";
+
+export interface OAuthProviderInfo {
+  id: string;
+  name: string;
+  icon: OAuthProviderIcon;
+}
+
 export interface AuthProviders {
-  google: boolean;
+  providers: OAuthProviderInfo[];
 }
 
 export class AuthRequestError extends Error {
@@ -83,13 +91,13 @@ export async function getAuthProviders(): Promise<AuthProviders> {
   return authRequest<AuthProviders>("/providers", "GET");
 }
 
-export async function getGoogleSignInUrl(callbackURL: string): Promise<string> {
+export async function getOAuthSignInUrl(provider: string, callbackURL: string): Promise<string> {
   const response = await authRequest<{ url?: string }>("/sign-in/social", "POST", {
-    provider: "google",
+    provider,
     callbackURL,
     errorCallbackURL: callbackURL,
     newUserCallbackURL: callbackURL,
   });
-  if (!response.url) throw new AuthRequestError("GOOGLE_URL_MISSING", "UNKNOWN_ERROR", 500);
+  if (!response.url) throw new AuthRequestError("OAUTH_URL_MISSING", "UNKNOWN_ERROR", 500);
   return response.url;
 }

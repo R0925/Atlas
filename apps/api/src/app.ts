@@ -17,6 +17,7 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import type { AtlasAuth } from "./auth.js";
+import type { OAuthProviderSummary } from "./oauth.js";
 import { ApiError, parseWithSchema } from "./errors.js";
 import { geocodePlaces, type GeocoderOptions } from "./geocode.js";
 import type { PlaceRepository, UserPlaceStore } from "./repository.js";
@@ -37,7 +38,7 @@ export interface AppOptions {
   allowedOrigins?: string[];
   auth?: AtlasAuth;
   getSession?: (headers: Headers) => Promise<{ user: { id: string } } | null>;
-  googleAuthEnabled?: boolean;
+  oauthProviders?: OAuthProviderSummary[];
   images?: PlaceImageRepository;
   videos?: PlaceVideoRepository;
   geocode?: (query: string, language: string) => Promise<GeocodeResult[]>;
@@ -179,7 +180,7 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
     return next();
   });
 
-  app.get("/api/auth/providers", (c) => c.json({ google: options.googleAuthEnabled ?? false }));
+  app.get("/api/auth/providers", (c) => c.json({ providers: options.oauthProviders ?? [] }));
 
   app.on(["GET", "POST"], "/api/auth/*", (c) => {
     if (!options.auth) throw new ApiError(503, "AUTH_UNAVAILABLE", "Account service is not configured.");
@@ -197,7 +198,8 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
           "GET /health",
           "POST /api/auth/sign-up/email",
           "POST /api/auth/sign-in/email",
-          "POST /api/auth/sign-in/social",
+          "POST /api/auth/sign-in/social (OAuth2)",
+          "GET /api/auth/callback/:provider",
           "GET /api/auth/providers",
           "GET /api/auth/get-session",
           "POST /api/auth/sign-out",

@@ -4,8 +4,12 @@
  * Only the public app shell is cached: static assets, icons, the manifest, and an offline page.
  * Authenticated pages, API responses, media, and byte-range requests stay on the network so a
  * private journal is never served from a shared cache.
+ *
+ * Static assets use network-first with a cache fallback. That keeps online sessions fresh after
+ * a deploy (no stale Next.js chunks) while still allowing the offline page and public assets to
+ * resolve when the connection drops.
  */
-const CACHE_VERSION = "atlas-shell-v1";
+const CACHE_VERSION = "atlas-shell-v2";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
@@ -31,7 +35,11 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key.startsWith("atlas-shell-") && key !== STATIC_CACHE).map((key) => caches.delete(key))),
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith("atlas-shell-") && key !== STATIC_CACHE)
+            .map((key) => caches.delete(key)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -68,16 +76,19 @@ self.addEventListener("fetch", (event) => {
 
   if (isCacheableStatic(url.pathname)) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((response) => {
+      fetch(request)
+        .then((response) => {
           if (response.ok && response.type === "basic") {
             const copy = response.clone();
             void caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
           }
           return response;
-        });
-      }),
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          throw new Error("Asset unavailable offline");
+        }),
     );
   }
 });

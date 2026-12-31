@@ -23,6 +23,21 @@ const nextConfig: NextConfig = {
     // The root layout lives under app/[locale], so unmatched URLs need a standalone 404 document.
     globalNotFound: true,
   },
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+      {
+        source: "/offline.html",
+        headers: [{ key: "Cache-Control", value: "no-cache" }],
+      },
+    ];
+  },
   async rewrites() {
     return [
       {
