@@ -2,12 +2,15 @@ import type { Place, PlaceInput, Trip, TripInput } from "@atlas/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiClientError,
+  avatarUrl,
+  changeProfilePassword,
   createPlace,
   createTrip,
   deletePlace,
   deleteTrip,
   fetchPlaces,
   fetchPlaceImages,
+  fetchProfile,
   fetchStats,
   fetchTrips,
   geocodePlaces,
@@ -19,6 +22,7 @@ import {
   placeVideoUrl,
   uploadPlaceVideo,
   updatePlace,
+  updateProfile,
   updateTrip,
 } from "../lib/api";
 
@@ -312,6 +316,46 @@ describe("Atlas API client", () => {
 
     expect(error).toBeInstanceOf(ApiClientError);
     expect(error).toMatchObject({ status: 0, code: "NETWORK_ERROR" });
+  });
+
+  it("loads and updates the signed-in profile", async () => {
+    const profile = {
+      id: "user-1",
+      name: "Atlas User",
+      email: "user@example.com",
+      image: "/api/profile/avatar/avatar-1",
+      hasPassword: true,
+    };
+    const fetchMock = mockFetch(async (url, init) => {
+      if (init?.method === "PATCH") return jsonResponse({ data: { ...profile, name: "Renamed" } });
+      return jsonResponse({ data: profile });
+    });
+
+    await expect(fetchProfile()).resolves.toEqual(profile);
+    await expect(updateProfile({ name: "Renamed" })).resolves.toEqual({ ...profile, name: "Renamed" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/backend/api/profile",
+      expect.objectContaining({ credentials: "include" }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/backend/api/profile",
+      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ name: "Renamed" }) }),
+    );
+    expect(avatarUrl("/api/profile/avatar/avatar-1")).toBe("/backend/api/profile/avatar/avatar-1");
+  });
+
+  it("sends password changes to the profile endpoint", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ data: { id: "user-1", hasPassword: true } }));
+    await expect(
+      changeProfilePassword({ currentPassword: "old-password-123", newPassword: "new-password-456" }),
+    ).resolves.toMatchObject({ hasPassword: true });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/backend/api/profile/password",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ currentPassword: "old-password-123", newPassword: "new-password-456" }),
+      }),
+    );
   });
 
   it("rethrows abort errors untouched", async () => {

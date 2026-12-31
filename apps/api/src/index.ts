@@ -7,6 +7,7 @@ import { createApp } from "./app.js";
 import { resolveOAuthConfig } from "./oauth.js";
 import { MongoPlaceImageRepository } from "./images.js";
 import { MongoAvatarRepository } from "./avatars.js";
+import { MongoCredentialRepository } from "./credentials.js";
 import { MongoPlaceRepository } from "./repository.js";
 import { MongoPlaceVideoRepository } from "./videos.js";
 
@@ -53,7 +54,15 @@ try {
   const images = new MongoPlaceImageRepository(db);
   const videos = new MongoPlaceVideoRepository(db);
   const avatars = new MongoAvatarRepository(db);
-  const app = createApp(places, { auth, oauthProviders: oauth.providers, images, videos, avatars });
+  const credentials = new MongoCredentialRepository(db);
+  const app = createApp(places, {
+    auth,
+    oauthProviders: oauth.providers,
+    images,
+    videos,
+    avatars,
+    credentials,
+  });
   const server = serve({ fetch: app.fetch, port }, (info) => {
     console.log(`Atlas API listening on http://localhost:${info.port}`);
     console.log(`Connected to MongoDB database "${db.databaseName}" at ${mongoUri.replace(/:\/\/[^@/]+@/, "://[redacted]@")}`);

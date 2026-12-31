@@ -157,6 +157,16 @@ export const profileUpdateSchema = z
   })
   .strict();
 
+export const passwordChangeSchema = z
+  .object({
+    currentPassword: z.string().max(128, "Current password is too long").default(""),
+    newPassword: z
+      .string()
+      .min(8, "Choose a password with at least 8 characters")
+      .max(128, "Keep the password under 128 characters"),
+  })
+  .strict();
+
 export const placeSchema = z
   .object({
     id: z.uuid(),
@@ -260,6 +270,7 @@ export const tripSchema = z
   .strict();
 
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
+export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
 export type PlaceInput = z.infer<typeof placeInputSchema>;
 export type PlaceUpdateInput = z.infer<typeof placeUpdateSchema>;
 export type Place = z.infer<typeof placeSchema>;

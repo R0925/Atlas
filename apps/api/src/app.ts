@@ -3,6 +3,7 @@ import {
   placeInputSchema,
   placeListQuerySchema,
   placeUpdateSchema,
+  passwordChangeSchema,
   profileUpdateSchema,
   tripInputSchema,
   tripUpdateSchema,
@@ -34,6 +35,7 @@ import {
   MAX_AVATAR_BYTES,
   type AvatarRepository,
 } from "./avatars.js";
+import type { CredentialRepository } from "./credentials.js";
 
 interface AppVariables {
   userId: string;
@@ -48,6 +50,7 @@ export interface AppOptions {
   images?: PlaceImageRepository;
   videos?: PlaceVideoRepository;
   avatars?: AvatarRepository;
+  credentials?: CredentialRepository;
   geocode?: (query: string, language: string) => Promise<GeocodeResult[]>;
   enableLogger?: boolean;
   geocodeOptions?: GeocoderOptions;
@@ -157,13 +160,42 @@ interface SessionUser {
   image?: string | null;
 }
 
-function publicUser(user: SessionUser) {
+function publicUser(user: SessionUser, hasPassword: boolean) {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     image: user.image ?? null,
+    hasPassword,
   };
+}
+
+async function userHasPassword(options: AppOptions, userId: string): Promise<boolean> {
+  if (!options.credentials) return false;
+  return options.credentials.hasPassword(userId);
+}
+
+/** Maps Better Auth password errors onto Atlas API errors. */
+function passwordError(error: unknown): unknown {
+  const code = error && typeof error === "object" && "body" in error
+    ? (error as { body?: { code?: string; message?: string } }).body?.code
+    : undefined;
+  if (code === "INVALID_PASSWORD") {
+    return new ApiError(400, "INVALID_PASSWORD", "Your current password is incorrect.");
+  }
+  if (code === "PASSWORD_TOO_SHORT") {
+    return new ApiError(422, "PASSWORD_TOO_SHORT", "Choose a password with at least 8 characters.");
+  }
+  if (code === "PASSWORD_TOO_LONG") {
+    return new ApiError(422, "PASSWORD_TOO_LONG", "Keep the password under 128 characters.");
+  }
+  if (code === "CREDENTIAL_ACCOUNT_NOT_FOUND") {
+    return new ApiError(400, "CREDENTIAL_ACCOUNT_NOT_FOUND", "This account does not have a password yet.");
+  }
+  if (code === "PASSWORD_ALREADY_SET") {
+    return new ApiError(409, "PASSWORD_ALREADY_SET", "This account already has a password.");
+  }
+  return error;
 }
 
 async function requireSessionUser(options: AppOptions, headers: Headers): Promise<SessionUser> {
@@ -219,7 +251,8 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
 
   app.get("/api/profile", async (c) => {
     const user = await requireSessionUser(options, c.req.raw.headers);
-    return c.json({ data: publicUser(user) });
+    const hasPassword = await userHasPassword(options, user.id);
+    return c.json({ data: publicUser(user, hasPassword) });
   });
 
   app.patch("/api/profile", async (c) => {
@@ -227,7 +260,37 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
     await requireSessionUser(options, c.req.raw.headers);
     await options.auth!.api.updateUser({ headers: c.req.raw.headers, body: { name: input.name } });
     const user = await requireSessionUser(options, c.req.raw.headers);
-    return c.json({ data: publicUser(user) });
+    const hasPassword = await userHasPassword(options, user.id);
+    return c.json({ data: publicUser(user, hasPassword) });
+  });
+
+  app.post("/api/profile/password", async (c) => {
+    const user = await requireSessionUser(options, c.req.raw.headers);
+    const input = parseWithSchema(passwordChangeSchema, await readJsonBody(c));
+    const hasPassword = await userHasPassword(options, user.id);
+    if (hasPassword && input.currentPassword.trim().length === 0) {
+      throw new ApiError(422, "CURRENT_PASSWORD_REQUIRED", "Enter your current password.");
+    }
+    try {
+      if (hasPassword) {
+        await options.auth!.api.changePassword({
+          headers: c.req.raw.headers,
+          body: {
+            currentPassword: input.currentPassword,
+            newPassword: input.newPassword,
+            revokeOtherSessions: false,
+          },
+        });
+      } else {
+        await options.auth!.api.setPassword({
+          headers: c.req.raw.headers,
+          body: { newPassword: input.newPassword },
+        });
+      }
+    } catch (error) {
+      throw passwordError(error);
+    }
+    return c.json({ data: publicUser(user, true) });
   });
 
   app.post("/api/profile/avatar", async (c) => {
@@ -272,7 +335,8 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
       console.error("[avatars] Could not remove previous profile photos:", error);
     });
     const user = await requireSessionUser(options, c.req.raw.headers);
-    return c.json({ data: publicUser(user) }, 201);
+    const hasPassword = await userHasPassword(options, user.id);
+    return c.json({ data: publicUser(user, hasPassword) }, 201);
   });
 
   app.get("/api/profile/avatar/:avatarId", async (c) => {
@@ -288,7 +352,8 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
     await options.avatars.removeForUser(c.get("userId"));
     await options.auth!.api.updateUser({ headers: c.req.raw.headers, body: { image: null } });
     const user = await requireSessionUser(options, c.req.raw.headers);
-    return c.json({ data: publicUser(user) });
+    const hasPassword = await userHasPassword(options, user.id);
+    return c.json({ data: publicUser(user, hasPassword) });
   });
 
   app.get(
@@ -309,6 +374,7 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
           "POST /api/auth/sign-out",
           "GET /api/profile (requires an account)",
           "PATCH /api/profile (requires an account)",
+          "POST /api/profile/password (requires an account)",
           "POST /api/profile/avatar (requires an account)",
           "GET /api/profile/avatar/:avatarId (requires an account)",
           "DELETE /api/profile/avatar (requires an account)",

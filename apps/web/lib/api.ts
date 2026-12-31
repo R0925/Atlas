@@ -193,8 +193,21 @@ export async function deletePlaceVideo(placeId: string, videoId: string): Promis
   );
 }
 
+export async function fetchProfile(): Promise<AuthUser> {
+  const response = await request<{ data: AuthUser }>("/api/profile");
+  return response.data;
+}
+
 export async function updateProfile(input: { name: string }): Promise<AuthUser> {
   const response = await request<{ data: AuthUser }>("/api/profile", { method: "PATCH", body: input });
+  return response.data;
+}
+
+export async function changeProfilePassword(input: {
+  currentPassword?: string;
+  newPassword: string;
+}): Promise<AuthUser> {
+  const response = await request<{ data: AuthUser }>("/api/profile/password", { method: "POST", body: input });
   return response.data;
 }
 

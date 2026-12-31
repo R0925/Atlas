@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Camera, Check, LoaderCircle, Mail, MapPin, Trash2, UserRound, X } from "lucide-react";
-import { avatarUrl, removeAvatar, uploadAvatar, updateProfile } from "@/lib/api";
+import { Camera, Check, KeyRound, LoaderCircle, Mail, MapPin, Trash2, UserRound, X } from "lucide-react";
+import {
+  ApiClientError,
+  avatarUrl,
+  changeProfilePassword,
+  fetchProfile,
+  removeAvatar,
+  uploadAvatar,
+  updateProfile,
+} from "@/lib/api";
 import type { AuthUser } from "@/lib/auth";
 import { cx } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
@@ -33,17 +41,40 @@ export function ProfileModal({ user, stats, onClose, onUserChange, onNotify }: P
   const [nameError, setNameError] = useState<DictionaryKey | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<DictionaryKey | null>(null);
+  const [hasPassword, setHasPassword] = useState<boolean | null>(user.hasPassword ?? null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState<DictionaryKey | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const avatar = avatarUrl(user.image);
   const trimmedName = name.trim();
   const nameChanged = trimmedName !== user.name;
+  const passwordBusy = passwordSaving || avatarBusy || nameSaving;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchProfile()
+      .then((profile) => {
+        if (cancelled) return;
+        setHasPassword(profile.hasPassword ?? false);
+        onUserChange(profile);
+      })
+      .catch(() => {
+        if (!cancelled) setHasPassword((current) => current ?? true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onUserChange]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => dialogRef.current?.focus());
     function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !avatarBusy && !nameSaving) {
+      if (event.key === "Escape" && !avatarBusy && !nameSaving && !passwordSaving) {
         event.preventDefault();
         onClose();
       }
@@ -53,7 +84,7 @@ export function ProfileModal({ user, stats, onClose, onUserChange, onNotify }: P
       window.cancelAnimationFrame(frame);
       document.removeEventListener("keydown", handleKey);
     };
-  }, [avatarBusy, nameSaving, onClose]);
+  }, [avatarBusy, nameSaving, passwordSaving, onClose]);
 
   async function handleNameSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,6 +132,48 @@ export function ProfileModal({ user, stats, onClose, onUserChange, onNotify }: P
     }
   }
 
+  async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (passwordSaving || hasPassword === null) return;
+    setPasswordError(null);
+    if (hasPassword && currentPassword.trim().length === 0) {
+      setPasswordError("profile.errorCurrentPassword");
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPasswordError("auth.errorPasswordShort");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("auth.errorPasswordMismatch");
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      const updated = await changeProfilePassword({
+        ...(hasPassword ? { currentPassword } : {}),
+        newPassword,
+      });
+      onUserChange(updated);
+      setHasPassword(true);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      onNotify(t(hasPassword ? "profile.passwordSaved" : "profile.passwordSet"), "success");
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        if (error.code === "INVALID_PASSWORD") setPasswordError("profile.errorCurrentPassword");
+        else if (error.code === "PASSWORD_TOO_SHORT") setPasswordError("auth.errorPasswordShort");
+        else if (error.code === "CURRENT_PASSWORD_REQUIRED") setPasswordError("profile.errorCurrentPassword");
+        else setPasswordError("profile.errorGeneric");
+      } else {
+        setPasswordError("profile.errorGeneric");
+      }
+    } finally {
+      setPasswordSaving(false);
+    }
+  }
+
   async function handleRemoveAvatar() {
     if (avatarBusy || !avatar) return;
     setAvatarError(null);
@@ -120,7 +193,7 @@ export function ProfileModal({ user, stats, onClose, onUserChange, onNotify }: P
     <div
       className="atlas-backdrop fixed inset-0 z-[2000] flex items-end justify-center bg-[#13241e]/45 p-0 backdrop-blur-[3px] sm:items-center sm:p-6"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !avatarBusy && !nameSaving) onClose();
+        if (event.target === event.currentTarget && !avatarBusy && !nameSaving && !passwordSaving) onClose();
       }}
     >
       <div
@@ -148,7 +221,7 @@ export function ProfileModal({ user, stats, onClose, onUserChange, onNotify }: P
           <button
             type="button"
             onClick={onClose}
-            disabled={avatarBusy || nameSaving}
+            disabled={avatarBusy || nameSaving || passwordSaving}
             aria-label={t("profile.close")}
             className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-white/60 text-muted transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-50"
           >
@@ -273,6 +346,113 @@ export function ProfileModal({ user, stats, onClose, onUserChange, onNotify }: P
               </div>
             </div>
           </div>
+
+          <div className="h-px bg-line/80" aria-hidden="true" />
+
+          {/* Password */}
+          <div>
+            <p className="atlas-label flex items-center gap-1.5">
+              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("profile.passwordTitle")}
+            </p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+              {t(hasPassword === false ? "profile.passwordBodyOAuth" : "profile.passwordBody")}
+            </p>
+            {hasPassword === null ? (
+              <div className="mt-3 flex items-center gap-2 text-[11.5px] font-semibold text-muted" role="status">
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                {t("profile.passwordLoading")}
+              </div>
+            ) : (
+              <form onSubmit={handlePasswordSubmit} className="mt-3 space-y-3">
+                {hasPassword ? (
+                  <label className="block">
+                    <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                      {t("profile.currentPassword")}
+                    </span>
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      maxLength={128}
+                      value={currentPassword}
+                      onChange={(event) => {
+                        setCurrentPassword(event.target.value);
+                        if (passwordError) setPasswordError(null);
+                      }}
+                      placeholder={t("profile.currentPasswordPlaceholder")}
+                      className="h-11 w-full rounded-xl border border-line bg-white/75 px-3.5 text-[13.5px] font-medium text-ink placeholder:text-muted/50 transition-colors focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                    />
+                  </label>
+                ) : null}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                      {t("profile.newPassword")}
+                    </span>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      value={newPassword}
+                      onChange={(event) => {
+                        setNewPassword(event.target.value);
+                        if (passwordError) setPasswordError(null);
+                      }}
+                      placeholder={t("profile.newPasswordPlaceholder")}
+                      className="h-11 w-full rounded-xl border border-line bg-white/75 px-3.5 text-[13.5px] font-medium text-ink placeholder:text-muted/50 transition-colors focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                      {t("profile.confirmNewPassword")}
+                    </span>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      value={confirmPassword}
+                      onChange={(event) => {
+                        setConfirmPassword(event.target.value);
+                        if (passwordError) setPasswordError(null);
+                      }}
+                      placeholder={t("profile.confirmNewPasswordPlaceholder")}
+                      className="h-11 w-full rounded-xl border border-line bg-white/75 px-3.5 text-[13.5px] font-medium text-ink placeholder:text-muted/50 transition-colors focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                    />
+                  </label>
+                </div>
+                {passwordError ? (
+                  <p role="alert" className="text-[11.5px] font-semibold text-coral">
+                    {t(passwordError)}
+                  </p>
+                ) : null}
+                <button
+                  type="submit"
+                  disabled={passwordBusy}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-[12.5px] font-bold text-cream transition-colors hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
+                >
+                  {passwordSaving ? (
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <KeyRound className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {t(
+                    passwordSaving
+                      ? "profile.passwordSaving"
+                      : hasPassword
+                        ? "profile.changePassword"
+                        : "profile.setPassword",
+                  )}
+                </button>
+              </form>
+            )}
+          </div>
+
+          <div className="h-px bg-line/80" aria-hidden="true" />
 
           {/* Stats */}
           <div>

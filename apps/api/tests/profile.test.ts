@@ -37,8 +37,10 @@ function makeFakeAvatars(): AvatarRepository {
   };
 }
 
-function makeProfileApp() {
+function makeProfileApp(options: { hasPassword?: boolean } = {}) {
   let user = { id: "test-user", name: "Old Name", email: "old@example.test", image: null as string | null };
+  let hasPassword = options.hasPassword ?? true;
+  let storedPassword = hasPassword ? "old-password-123" : "";
   const auth = {
     api: {
       getSession: async () => ({ user }),
@@ -47,12 +49,25 @@ function makeProfileApp() {
         if (body.image !== undefined) user = { ...user, image: body.image };
         return { status: true };
       },
+      changePassword: async ({ body }: { body: { currentPassword: string; newPassword: string } }) => {
+        if (!hasPassword) throw { body: { code: "CREDENTIAL_ACCOUNT_NOT_FOUND" } };
+        if (body.currentPassword !== storedPassword) throw { body: { code: "INVALID_PASSWORD" } };
+        storedPassword = body.newPassword;
+        return { token: null, user };
+      },
+      setPassword: async ({ body }: { body: { newPassword: string } }) => {
+        if (hasPassword) throw { body: { code: "PASSWORD_ALREADY_SET" } };
+        storedPassword = body.newPassword;
+        hasPassword = true;
+        return { status: true };
+      },
     },
   } as unknown as AtlasAuth;
   const avatars = makeFakeAvatars();
+  const credentials = { hasPassword: async () => hasPassword };
   const store = new PlaceStore({ filePath: null, seed: false, now: fixedNow });
-  const app = createApp(store, { enableLogger: false, auth, avatars });
-  return { app, userId: "test-user" };
+  const app = createApp(store, { enableLogger: false, auth, avatars, credentials });
+  return { app, userId: "test-user", storedPassword: () => storedPassword };
 }
 
 describe("profile routes", () => {
@@ -65,7 +80,7 @@ describe("profile routes", () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      data: { id: "test-user", name: "New Name", email: "old@example.test", image: null },
+      data: { id: "test-user", name: "New Name", email: "old@example.test", image: null, hasPassword: true },
     });
   });
 
@@ -111,5 +126,52 @@ describe("profile routes", () => {
     const response = await app.request("/api/profile/avatar", { method: "POST", body: form });
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ error: { code: "AVATAR_TYPE_UNSUPPORTED" } });
+  });
+
+  it("changes the password after verifying the current one", async () => {
+    const { app, storedPassword } = makeProfileApp();
+    const wrong = await app.request("/api/profile/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: "not-the-password", newPassword: "a-new-password-456" }),
+    });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toMatchObject({ error: { code: "INVALID_PASSWORD" } });
+    expect(storedPassword()).toBe("old-password-123");
+
+    const right = await app.request("/api/profile/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: "old-password-123", newPassword: "a-new-password-456" }),
+    });
+    expect(right.status).toBe(200);
+    expect(await right.json()).toMatchObject({ data: { hasPassword: true } });
+    expect(storedPassword()).toBe("a-new-password-456");
+  });
+
+  it("requires a current password for accounts that already have one", async () => {
+    const { app } = makeProfileApp();
+    const response = await app.request("/api/profile/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ newPassword: "a-new-password-456" }),
+    });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: { code: "CURRENT_PASSWORD_REQUIRED" } });
+  });
+
+  it("lets an OAuth-only account set its first password", async () => {
+    const { app, storedPassword } = makeProfileApp({ hasPassword: false });
+    const profile = await app.request("/api/profile");
+    expect(await profile.json()).toMatchObject({ data: { hasPassword: false } });
+
+    const response = await app.request("/api/profile/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ newPassword: "first-password-789" }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ data: { hasPassword: true } });
+    expect(storedPassword()).toBe("first-password-789");
   });
 });
