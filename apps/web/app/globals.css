@@ -351,37 +351,112 @@
   pointer-events: none;
 }
 
-/* Map tools: a compact bar on small screens, a vertical stack on desktop (bottom-left, clear of the detail panel) */
+/* -------------------------------------------------------------------------- */
+/*  Mobile places drawer                                                      */
+/* -------------------------------------------------------------------------- */
+
+/* On small screens the sidebar is a bottom sheet over a full-height map. Its height lives in
+   --atlas-sheet-height, set by useSheetDrawer, so the map tools and attribution glide along. */
+@media (max-width: 1023px) {
+  /* The sheet keeps its expanded height and slides on translateY. Animating height instead would
+     reflow the whole list and repaint the map's tools on every frame of a drag or snap. */
+  .atlas-sidebar {
+    height: max(0px, 100dvh - 64px);
+    transform: translate3d(
+      0,
+      calc(max(0px, 100dvh - 64px) - var(--atlas-sheet-height, 58dvh)),
+      0
+    );
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+    contain: layout;
+  }
+
+  /* Extra bottom room lets the last card scroll up into the visible part of a mid/peek sheet. */
+  .atlas-sidebar .atlas-scroll {
+    padding-bottom: calc(1.5rem + var(--atlas-sheet-extra, 0px));
+  }
+
+  /* Expanded list: keep room for the floating action buttons over the sheet. */
+  .atlas-app[data-sheet-snap="expanded"] .atlas-sidebar .atlas-scroll {
+    padding-bottom: calc(10.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .atlas-app[data-sheet-dragging="true"] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* While a finger is on the handle, the sheet and its followers track it without easing. */
+  .atlas-app[data-sheet-dragging="true"] .atlas-sidebar,
+  .atlas-app[data-sheet-dragging="true"] .leaflet-bottom.leaflet-left {
+    transition: none;
+  }
+}
+
+/* Chapter detail drawer: a movable bottom sheet on phones so the map route stays visible above it.
+   Height and transform are driven by --trip-detail-visible, set from TripDetail.tsx. */
+@media (max-width: 1023px) {
+  .atlas-detail.atlas-trip-detail {
+    height: max(0px, 100dvh - 64px);
+    max-height: none;
+    transform: translate3d(0, calc(100% - var(--trip-detail-visible, 216px)), 0);
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+    animation: atlas-fade-in 0.22s ease-out both;
+  }
+  .atlas-trip-detail[data-trip-dragging="true"] {
+    transition: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+/* Keep the mobile profile trigger on the physical right of the top bar in both LTR and RTL. */
+.atlas-profile-slot-mobile {
+  order: 10000;
+}
+/* With the summary hidden on phones the avatar is the only flex item, so push it to the physical right. */
+html[dir="ltr"] .atlas-profile-slot-mobile {
+  margin-inline-start: auto;
+}
+.atlas-profile-slot-desktop {
+  order: 9999;
+}
+html[dir="rtl"] .atlas-profile-slot-mobile {
+  order: -10000;
+}
+html[dir="rtl"] .atlas-profile-slot-desktop {
+  order: -9999;
+}
+@media (min-width: 1024px) {
+  .atlas-profile-slot-mobile,
+  .atlas-profile-slot-desktop,
+  html[dir="rtl"] .atlas-profile-slot-mobile,
+  html[dir="rtl"] .atlas-profile-slot-desktop {
+    order: 0;
+  }
+}
+
+/* Map tools: desktop-only vertical stack in the bottom-left corner (mirrored to bottom-right for RTL). */
 .atlas-map-tools {
-  position: absolute;
-  left: 50%;
-  bottom: 28px;
-  z-index: 900;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--color-cream) 75%, white);
-  background: color-mix(in srgb, var(--color-cream) 95%, transparent);
-  box-shadow: 0 16px 34px -16px rgba(28, 42, 36, 0.6);
-  transform: translate3d(
-    -50%,
-    calc(-1 * min(var(--atlas-sheet-height, 58dvh), calc(100dvh - 140px))),
-    0
-  );
-  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+  display: none;
 }
 @media (min-width: 1024px) {
   .atlas-map-tools {
+    position: absolute;
     left: 14px;
     bottom: 28px;
+    z-index: 900;
+    display: flex;
     flex-direction: column;
-    transform: none;
-    transition: none;
-    will-change: auto;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--color-cream) 75%, white);
+    background: color-mix(in srgb, var(--color-cream) 95%, transparent);
+    box-shadow: 0 16px 34px -16px rgba(28, 42, 36, 0.6);
   }
   /* Mirrored layout: the detail panel moves to the left, so the tools move to the right. */
   [dir="rtl"] .atlas-map-tools {
@@ -412,58 +487,57 @@
 }
 
 .atlas-map-tool-divider {
-  width: 1px;
-  height: 20px;
-  margin: auto 2px;
+  width: auto;
+  height: 1px;
+  margin: 2px 6px;
   background: var(--color-line);
 }
-@media (min-width: 1024px) {
-  .atlas-map-tool-divider {
-    width: auto;
-    height: 1px;
-    margin: 2px 6px;
+
+/* -------------------------------------------------------------------------- */
+/*  Floating actions                                                          */
+/* -------------------------------------------------------------------------- */
+
+/* Primary actions stay in the right-hand thumb zone on phones and desktop, in both LTR and RTL.
+   On phones they ride just above the bottom sheet and settle in the bottom-right corner when the
+   list is expanded. On desktop they sit in the bottom-right corner of the map. */
+.atlas-fab-stack {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .atlas-fab-stack {
+    position: absolute;
+    right: 16px;
+    bottom: calc(var(--atlas-sheet-height, 58dvh) + 16px);
+    z-index: 1300;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    transition: bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
-
-/* -------------------------------------------------------------------------- */
-/*  Mobile places drawer                                                      */
-/* -------------------------------------------------------------------------- */
-
-/* On small screens the sidebar is a bottom sheet over a full-height map. Its height lives in
-   --atlas-sheet-height, set by useSheetDrawer, so the map tools and attribution glide along. */
+.atlas-fab-stack .atlas-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  transition:
+    background-color 0.2s ease,
+    transform 0.15s ease;
+}
+.atlas-fab-stack .atlas-fab:active {
+  transform: scale(0.94);
+}
 @media (max-width: 1023px) {
-  /* The sheet keeps its expanded height and slides on translateY. Animating height instead would
-     reflow the whole list and repaint the map's tools on every frame of a drag or snap. */
-  .atlas-sidebar {
-    height: max(0px, 100dvh - 64px);
-    transform: translate3d(
-      0,
-      calc(max(0px, 100dvh - 64px) - var(--atlas-sheet-height, 58dvh)),
-      0
-    );
-    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
-    contain: layout;
+  .atlas-app[data-sheet-snap="expanded"] .atlas-fab-stack {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
   }
-
-  /* Extra bottom room lets the last card scroll up into the visible part of a mid/peek sheet. */
-  .atlas-sidebar .atlas-scroll {
-    padding-bottom: calc(1.5rem + var(--atlas-sheet-extra, 0px));
-  }
-
-  .atlas-app[data-sheet-dragging="true"] {
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  /* While a finger is on the handle, the sheet and its followers track it without easing. */
-  .atlas-app[data-sheet-dragging="true"] .atlas-sidebar,
-  .atlas-app[data-sheet-dragging="true"] .atlas-map-tools,
-  .atlas-app[data-sheet-dragging="true"] .leaflet-bottom.leaflet-left {
+  .atlas-app[data-sheet-dragging="true"] .atlas-fab-stack {
     transition: none;
   }
 }
-
 /* -------------------------------------------------------------------------- */
 /*  Motion                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -881,6 +955,59 @@
   border-top-color: transparent;
   border-left-color: transparent;
   border-right-color: transparent;
+}
+
+/* Phones: larger touch targets and a roomier, stacked tour card. */
+@media (max-width: 639px) {
+  .driver-popover.atlas-tour {
+    width: min(360px, calc(100vw - 20px));
+    padding: 20px 18px 16px;
+    border-radius: 24px;
+    box-shadow: 0 30px 70px -28px rgba(24, 40, 33, 0.65);
+  }
+  .driver-popover.atlas-tour .driver-popover-title {
+    font-size: 21px;
+    padding-inline-end: 4px;
+  }
+  .driver-popover.atlas-tour .driver-popover-description {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .driver-popover.atlas-tour .driver-popover-footer {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .driver-popover.atlas-tour .driver-popover-progress-text {
+    margin-inline-end: 0;
+    font-size: 11.5px;
+  }
+  .driver-popover.atlas-tour .driver-popover-navigation-btns {
+    width: 100%;
+    gap: 8px;
+  }
+  .driver-popover.atlas-tour .driver-popover-navigation-btns .driver-popover-footer-btn {
+    flex: 1;
+  }
+  .driver-popover.atlas-tour .driver-popover-footer-btn,
+  .driver-popover.atlas-tour .driver-popover-close-btn {
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: 14px;
+    font-size: 13.5px;
+  }
+  .driver-popover.atlas-tour .driver-popover-close-btn {
+    order: initial;
+    min-height: 44px;
+    border-color: transparent;
+    background: transparent;
+    font-size: 13px;
+  }
+  .driver-popover.atlas-tour .driver-popover-close-btn:hover {
+    background: var(--color-paper);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

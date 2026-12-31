@@ -12,7 +12,19 @@ import {
   type Trip,
   type TripInput,
 } from "@atlas/shared";
-import { Check, CircleAlert, Compass, Info, LoaderCircle, LogOut, MapPin, Plus, UserRound, X } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  CircleAlert,
+  Compass,
+  Info,
+  LoaderCircle,
+  LogOut,
+  MapPin,
+  Plus,
+  UserRound,
+  X,
+} from "lucide-react";
 import {
   avatarUrl,
   createPlace,
@@ -31,9 +43,7 @@ import { useSheetDrawer } from "@/lib/useSheetDrawer";
 import type { AuthUser } from "@/lib/auth";
 import type { MapFocus } from "./MapView";
 import { AppTour } from "./AppTour";
-import { BrandMark } from "./BrandMark";
 import { LanguageSwitcher } from "./LanguageSwitcher";
-import { ThemeSwitcher } from "./ThemeSwitcher";
 import { PlaceDetail } from "./PlaceDetail";
 import { PlaceModal, type PlaceModalState } from "./PlaceModal";
 import { ProfileModal } from "./ProfileModal";
@@ -343,7 +353,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     setSelectedId(null);
     setTripModal(null);
     setSelectedTripId(trip.id);
-    revealMap();
+    minimize();
   }
 
   function closeTrip() {
@@ -568,45 +578,36 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
           role="menu"
           aria-label={t("auth.accountMenu")}
           tabIndex={-1}
-          className="atlas-scroll atlas-menu pointer-events-auto absolute top-[60px] start-3 z-[1600] max-h-[min(72dvh,460px)] w-[272px] overflow-y-auto rounded-2xl border border-line bg-cream p-2.5 shadow-[0_20px_50px_-24px_rgba(28,42,36,0.55)] focus:outline-none lg:end-7 lg:start-auto lg:top-[76px]"
+          className="atlas-scroll atlas-menu pointer-events-auto fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-[1600] max-h-[min(78dvh,560px)] overflow-y-auto rounded-[26px] border border-line bg-cream p-3 shadow-[0_24px_60px_-22px_rgba(28,42,36,0.6)] focus:outline-none lg:absolute lg:inset-x-auto lg:bottom-auto lg:top-[76px] lg:end-7 lg:w-[280px] lg:rounded-2xl lg:p-2.5"
         >
           <button
             type="button"
             onClick={openProfile}
-            className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+            aria-label={t("profile.menu")}
+            className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-start transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-sage text-[11px] font-extrabold text-forest">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-sage text-[12px] font-extrabold text-forest">
               {menuAvatar ? (
                 <img src={menuAvatar} alt="" className="h-full w-full object-cover" />
               ) : (
-                <UserRound className="h-4 w-4" aria-hidden="true" />
+                <UserRound className="h-5 w-5" aria-hidden="true" />
               )}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-extrabold text-ink">{currentUser.name}</span>
-              <span className="block truncate text-[11px] font-medium text-muted">{currentUser.email}</span>
+              <span className="block truncate text-[14.5px] font-extrabold text-ink">{currentUser.name}</span>
+              <span className="block truncate text-[12px] font-medium text-muted">{currentUser.email}</span>
             </span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted rtl:rotate-180" aria-hidden="true" />
           </button>
-          <div className="my-1 border-t border-line" />
-          <button
-            type="button"
-            onClick={openProfile}
-            className="flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
-          >
-            <UserRound className="h-4 w-4 text-muted" aria-hidden="true" />
-            {t("profile.menu")}
-          </button>
-          <div className="my-1 border-t border-line" />
-          <ThemeSwitcher variant="inline" />
-          <div className="my-1 border-t border-line" />
+          <div className="my-1.5 border-t border-line" />
           <LanguageSwitcher variant="menu" />
-          <div className="my-1 border-t border-line" />
+          <div className="my-1.5 border-t border-line" />
           <button
             type="button"
             onClick={startTour}
-            className="flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+            className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start text-[13px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
           >
-            <Compass className="h-4 w-4 text-muted" aria-hidden="true" />
+            <Compass className="h-[18px] w-[18px] text-muted" aria-hidden="true" />
             {t("tour.replay")}
           </button>
           <button
@@ -616,9 +617,9 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
               if (signedOut) setAccountMenuOpen(false);
               else notify(t("auth.errorNetwork"), "error");
             }}
-            className="flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+            className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start text-[13px] font-bold text-coral transition-colors hover:bg-coral/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
           >
-            <LogOut className="h-4 w-4 text-muted" aria-hidden="true" />
+            <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
             {t("auth.signOut")}
           </button>
         </div>
@@ -675,7 +676,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
 
         {/* Floating top bar */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[1400] flex items-start justify-between gap-2 p-3 lg:p-7">
-          <div className="pointer-events-auto relative flex items-center lg:hidden">
+          <div className="atlas-profile-slot-mobile pointer-events-auto relative flex items-center lg:hidden">
             <button
               type="button"
               data-account-menu-trigger
@@ -684,12 +685,14 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
               aria-label={t("auth.accountMenu")}
               aria-haspopup="menu"
               aria-expanded={accountMenuOpen}
-              className="flex items-center gap-2 rounded-full border border-white/60 bg-cream/90 py-1.5 ps-1.5 pe-3.5 shadow-[0_10px_28px_-14px_rgba(28,42,36,0.5)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+              title={currentUser.name}
+              className="inline-flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-white/70 bg-cream/90 text-ink shadow-[0_10px_28px_-14px_rgba(28,42,36,0.5)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
             >
-              <BrandMark className="h-7 w-7 rounded-[9px]" />
-              <span className="font-display text-[17px] font-semibold leading-none tracking-[-0.02em] text-ink">
-                Atlas<span className="text-coral">.</span>
-              </span>
+              {avatarUrl(currentUser.image) ? (
+                <img src={avatarUrl(currentUser.image)!} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <UserRound className="h-5 w-5" strokeWidth={2.2} />
+              )}
             </button>
           </div>
 
@@ -698,12 +701,13 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
             <p className="text-[11.5px] font-bold tracking-[0.01em] text-ink/80">{summary}</p>
           </div>
 
-          <div className="pointer-events-auto flex items-center gap-2">
+          <div className="atlas-profile-slot-desktop pointer-events-auto hidden items-center gap-2 lg:flex">
             <button
               type="button"
               data-tour="pin"
               onClick={togglePinMode}
               aria-pressed={pinMode}
+              aria-label={pinMode ? t("topbar.cancelPin") : t("topbar.dropPin")}
               title={pinMode ? t("topbar.cancelPinTitle") : t("topbar.dropPinTitle")}
               className={cx(
                 overlayButtonBase,
@@ -714,16 +718,19 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
               )}
             >
               {pinMode ? <X className="h-4 w-4" strokeWidth={2.4} /> : <MapPin className="h-4 w-4" strokeWidth={2.3} />}
-              <span className="hidden sm:inline">{pinMode ? t("topbar.cancelPin") : t("topbar.dropPin")}</span>
+              <span>{pinMode ? t("topbar.cancelPin") : t("topbar.dropPin")}</span>
             </button>
 
             <button
               type="button"
               data-tour="add"
               onClick={openCreateModal}
+              aria-label={t("topbar.addPlace")}
+              title={t("topbar.addPlace")}
               className={cx(
                 overlayButtonBase,
-                "bg-coral px-4 text-white shadow-[0_12px_26px_-12px_rgba(226,99,74,0.95)] hover:-translate-y-px hover:bg-coral-strong",
+                "px-4",
+                "bg-coral text-white shadow-[0_12px_26px_-12px_rgba(226,99,74,0.95)] hover:-translate-y-px hover:bg-coral-strong",
               )}
             >
               <Plus className="h-4 w-4" strokeWidth={2.6} />
@@ -773,6 +780,42 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
               <p className="font-display text-[17px] font-semibold text-ink">{t("topbar.emptyMapTitle")}</p>
               <p className="mt-0.5 text-[11.5px] text-muted">{t("topbar.emptyMapBody")}</p>
             </div>
+          </div>
+        ) : null}
+
+        {/* Thumb-zone floating actions */}
+        {!selectedPlace && !activeTrip && !accountMenuOpen ? (
+          <div className="atlas-fab-stack">
+            <button
+              type="button"
+              data-tour="pin"
+              onClick={togglePinMode}
+              aria-pressed={pinMode}
+              aria-label={pinMode ? t("topbar.cancelPin") : t("topbar.dropPin")}
+              title={pinMode ? t("topbar.cancelPinTitle") : t("topbar.dropPinTitle")}
+              className={cx(
+                "atlas-fab border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2",
+                pinMode
+                  ? "border-transparent bg-ink text-cream shadow-[0_12px_28px_-4px_rgba(28,42,36,0.55),0_3px_8px_rgba(28,42,36,0.28)] focus-visible:ring-offset-ink"
+                  : "border-white/70 bg-cream/95 text-ink shadow-[0_12px_30px_-4px_rgba(28,42,36,0.35),0_3px_8px_rgba(28,42,36,0.2)] backdrop-blur-md hover:bg-white",
+              )}
+            >
+              {pinMode ? (
+                <X className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
+              ) : (
+                <MapPin className="h-6 w-6" strokeWidth={2.4} aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              data-tour="add"
+              onClick={openCreateModal}
+              aria-label={t("topbar.addPlace")}
+              title={t("topbar.addPlace")}
+              className="atlas-fab border border-transparent bg-coral text-white shadow-[0_12px_30px_-4px_rgba(226,99,74,0.6),0_3px_8px_rgba(28,42,36,0.25)] hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-coral"
+            >
+              <Plus className="h-6 w-6" strokeWidth={2.7} aria-hidden="true" />
+            </button>
           </div>
         ) : null}
 

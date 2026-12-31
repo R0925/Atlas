@@ -95,7 +95,7 @@ interface RichNotesEditorProps {
  * and Backspace on an empty block removes it. Values are stored as markdown-style text.
  */
 export function RichNotesEditor({ id, value, onChange, invalid }: RichNotesEditorProps) {
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
   const [blocks, setBlocks] = useState<EditableBlock[]>(() => {
     const parsed = parseNotes(value);
     return parsed.length > 0 ? parsed.map((block) => makeBlock(block.type, block.text, block.checked)) : [makeBlock("paragraph")];
@@ -296,7 +296,7 @@ export function RichNotesEditor({ id, value, onChange, invalid }: RichNotesEdito
                   }}
                   id={index === 0 ? id : undefined}
                   rows={1}
-                  dir="auto"
+                  dir={block.text.trim() ? "auto" : dir}
                   value={block.text}
                   placeholder={index === 0 && blocks.length === 1 ? t("modal.notesPlaceholder") : placeholder}
                   aria-label={placeholder}
@@ -305,6 +305,7 @@ export function RichNotesEditor({ id, value, onChange, invalid }: RichNotesEdito
                   onKeyDown={(event) => handleKeyDown(event, index)}
                   className={cx(
                     "min-h-[24px] w-full resize-none overflow-hidden bg-transparent p-0 outline-none [field-sizing:content] placeholder:font-medium placeholder:text-muted/45",
+                    block.type === "paragraph" && "min-h-[72px] sm:min-h-[48px]",
                     TEXT_CLASSES[block.type],
                     isChecklist && block.checked && "text-muted line-through",
                   )}

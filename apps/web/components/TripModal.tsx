@@ -17,6 +17,7 @@ import { cx } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/client";
 import { AtlasDatePicker } from "./AtlasDatePicker";
 import { CategoryIcon } from "./CategoryIcon";
+import { RichNotesEditor } from "./RichNotesEditor";
 
 export type TripModalState =
   | { key: string; mode: "create" }
@@ -36,7 +37,7 @@ interface CoverOption {
 }
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-line bg-white/75 px-3.5 text-[13.5px] font-medium text-ink placeholder:text-muted/50 transition-colors focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10";
+  "h-12 w-full rounded-xl border border-line bg-white/75 px-3.5 text-[14px] font-medium text-ink placeholder:text-muted/50 transition-colors focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10 sm:h-11 sm:text-[13.5px]";
 
 function Field({
   label,
@@ -270,19 +271,23 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
         aria-labelledby="trip-modal-title"
         className="atlas-modal flex max-h-[94dvh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-[28px] border border-white/50 bg-cream shadow-[0_35px_90px_-25px_rgba(15,30,24,0.65)] sm:max-h-[90dvh] sm:rounded-[28px]"
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line/70 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
+        <div className="flex h-6 shrink-0 items-center justify-center sm:hidden" aria-hidden="true">
+          <span className="h-1.5 w-11 rounded-full bg-ink/20" />
+        </div>
+
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line/70 px-5 pb-3 pt-1 sm:items-start sm:px-7 sm:pb-4 sm:pt-6">
           <div>
-            <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.17em] text-coral">
+            <p className="hidden items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.17em] text-coral sm:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-coral" aria-hidden="true" />
               {t(editing ? "trip.modal.eyebrow.edit" : "trip.modal.eyebrow.new")}
             </p>
             <h2
               id="trip-modal-title"
-              className="mt-1.5 font-display text-[26px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink sm:text-[28px]"
+              className="font-display text-[22px] font-semibold leading-[1.15] tracking-[-0.02em] text-ink sm:mt-1.5 sm:text-[28px]"
             >
               {t(editing ? "trip.modal.title.edit" : "trip.modal.title.new")}
             </h2>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+            <p className="mt-1 hidden text-[12.5px] leading-relaxed text-muted sm:block">
               {t(editing ? "trip.modal.subtitle.edit" : "trip.modal.subtitle.new")}
             </p>
           </div>
@@ -291,9 +296,9 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
             onClick={onClose}
             disabled={submitting}
             aria-label={t("modal.close")}
-            className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-white/60 text-muted transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-50"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-white/70 text-muted transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-50 sm:mt-0.5 sm:h-9 sm:w-9"
           >
-            <X className="h-4 w-4" strokeWidth={2.3} />
+            <X className="h-[18px] w-[18px] sm:h-4 sm:w-4" strokeWidth={2.3} />
           </button>
         </div>
 
@@ -352,43 +357,41 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
               error={fieldErrors.notes}
               hint={t("trip.modal.notesCounter", { count: formatNumber(notes.length), max: formatNumber(1000) })}
             >
-              <textarea
+              <RichNotesEditor
                 id="trip-notes"
                 value={notes}
-                rows={3}
-                maxLength={1000}
-                onChange={(event) => {
-                  setNotes(event.target.value);
+                onChange={(value) => {
+                  setNotes(value);
                   clearError("notes");
                 }}
-                aria-invalid={Boolean(fieldErrors.notes)}
-                placeholder={t("trip.modal.notesPlaceholder")}
-                className="w-full resize-none rounded-xl border border-line bg-white/75 px-3.5 py-3 text-[13.5px] font-medium leading-relaxed text-ink placeholder:text-muted/50 transition-colors focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                invalid={Boolean(fieldErrors.notes)}
               />
             </Field>
 
             {/* Stops */}
             <div>
               <p className="atlas-label">{t("trip.modal.places")}</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-muted/70">{t("trip.modal.placesHelp")}</p>
+              <p className="mt-1 hidden text-[11px] leading-relaxed text-muted/70 lg:block">{t("trip.modal.placesHelp")}</p>
 
               <div className="mt-3 rounded-2xl border border-line/80 bg-paper/55 p-2.5">
-                <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted/75">
+                <p className="px-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted/75 sm:text-[10px]">
                   {t("trip.modal.selectedStops")}
                 </p>
                 {selectedPlaces.length > 0 ? (
-                  <ol className="mt-2 space-y-1.5">
+                  <ol className="mt-2 space-y-2 sm:space-y-1.5">
                     {selectedPlaces.map((place, index) => (
                       <li
                         key={place.id}
-                        className="flex items-center gap-2 rounded-xl border border-line/70 bg-white/85 px-2.5 py-2"
+                        className="flex min-h-[64px] items-center gap-3 rounded-2xl border border-line/70 bg-white/85 px-3 py-2.5 sm:min-h-12 sm:gap-2 sm:rounded-xl sm:px-2.5 sm:py-2"
                       >
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-[10.5px] font-extrabold tabular-nums text-cream">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-[12.5px] font-extrabold tabular-nums text-cream sm:h-6 sm:w-6 sm:text-[10.5px]">
                           {formatNumber(index + 1)}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12.5px] font-bold text-ink">{place.name}</span>
-                          <span className="block truncate text-[10.5px] font-medium text-muted">
+                          <span className="block truncate text-[14.5px] font-bold text-ink sm:text-[12.5px]">
+                            {place.name}
+                          </span>
+                          <span className="block truncate text-[12px] font-medium text-muted sm:text-[10.5px]">
                             {place.country || t("common.somewhere")}
                           </span>
                         </span>
@@ -398,26 +401,26 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
                             onClick={() => moveStop(place.id, -1)}
                             disabled={index === 0}
                             aria-label={t("trip.modal.moveUp", { name: place.name })}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-30"
+                            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-30 sm:h-7 sm:w-7"
                           >
-                            <ChevronUp className="h-3.5 w-3.5" strokeWidth={2.5} />
+                            <ChevronUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" strokeWidth={2.5} />
                           </button>
                           <button
                             type="button"
                             onClick={() => moveStop(place.id, 1)}
                             disabled={index === selectedPlaces.length - 1}
                             aria-label={t("trip.modal.moveDown", { name: place.name })}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-30"
+                            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-30 sm:h-7 sm:w-7"
                           >
-                            <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.5} />
+                            <ChevronDown className="h-4 w-4 sm:h-3.5 sm:w-3.5" strokeWidth={2.5} />
                           </button>
                           <button
                             type="button"
                             onClick={() => removeStop(place.id)}
                             aria-label={t("trip.modal.removeStop", { name: place.name })}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-coral/10 hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40"
+                            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-coral/10 hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 sm:h-7 sm:w-7"
                           >
-                            <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+                            <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" strokeWidth={2.5} />
                           </button>
                         </span>
                       </li>
@@ -441,7 +444,7 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
                 </p>
               ) : (
                 <div className="mt-3 rounded-2xl border border-line/80 bg-white/55 p-2.5">
-                  <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted/75">
+                  <p className="px-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted/75 sm:text-[10px]">
                     {t("trip.modal.addPlaces")}
                   </p>
                   <div className="relative mt-2">
@@ -456,10 +459,10 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
                       onChange={(event) => setQuery(event.target.value)}
                       aria-label={t("trip.modal.searchLabel")}
                       placeholder={t("trip.modal.searchPlaceholder")}
-                      className="h-9 w-full rounded-xl border border-line bg-white/80 ps-9 pe-3 text-[12px] font-medium text-ink placeholder:text-muted/55 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                      className="h-11 w-full rounded-xl border border-line bg-white/80 ps-9 pe-3 text-[13.5px] font-medium text-ink placeholder:text-muted/55 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10 sm:h-9 sm:text-[12px]"
                     />
                   </div>
-                  <div className="atlas-scroll mt-2 max-h-[190px] space-y-1 overflow-y-auto pe-1">
+                  <div className="atlas-scroll mt-2 max-h-[260px] space-y-1.5 overflow-y-auto pe-1 sm:max-h-[190px] sm:space-y-1">
                     {availablePlaces.length > 0 ? (
                       availablePlaces.map((place) => {
                         const meta = CATEGORY_META[place.category];
@@ -469,21 +472,27 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
                             type="button"
                             onClick={() => addStop(place.id)}
                             aria-label={t("trip.modal.addStop", { name: place.name })}
-                            className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-start transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none"
+                            className="flex min-h-[60px] w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-start transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none sm:min-h-0 sm:gap-2.5 sm:rounded-xl sm:px-2 sm:py-1.5"
                           >
                             <span
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-7 sm:w-7 sm:rounded-lg"
                               style={{ backgroundColor: meta.softColor, color: meta.color }}
                             >
-                              <CategoryIcon category={place.category} className="h-3.5 w-3.5" strokeWidth={2.2} />
+                              <CategoryIcon
+                                category={place.category}
+                                className="h-5 w-5 sm:h-3.5 sm:w-3.5"
+                                strokeWidth={2.2}
+                              />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[12.5px] font-bold text-ink">{place.name}</span>
-                              <span className="block truncate text-[10.5px] font-medium text-muted">
+                              <span className="block truncate text-[14.5px] font-bold text-ink sm:text-[12.5px]">
+                                {place.name}
+                              </span>
+                              <span className="block truncate text-[12px] font-medium text-muted sm:text-[10.5px]">
                                 {place.country || t("common.somewhere")}
                               </span>
                             </span>
-                            <Plus className="h-3.5 w-3.5 shrink-0 text-forest" strokeWidth={2.6} />
+                            <Plus className="h-5 w-5 shrink-0 text-forest sm:h-3.5 sm:w-3.5" strokeWidth={2.6} />
                           </button>
                         );
                       })
@@ -500,7 +509,7 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
             {/* Cover photo */}
             <div>
               <p className="atlas-label">{t("trip.modal.cover")}</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-muted/70">{t("trip.modal.coverHelp")}</p>
+              <p className="mt-1 hidden text-[11px] leading-relaxed text-muted/70 lg:block">{t("trip.modal.coverHelp")}</p>
               {coverLoading && coverOptions.length === 0 ? (
                 <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-muted/70" role="status">
                   <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
@@ -581,19 +590,22 @@ export function TripModal({ state, places, onClose, onSubmit }: TripModalProps) 
             ) : null}
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-line/70 bg-cream/95 px-5 py-4 sm:px-7">
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-line/70 bg-cream/95 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pb-4">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-xl border border-line-strong bg-white/70 px-4 py-2.5 text-[12.5px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-50"
+              aria-label={t("trip.modal.cancel")}
+              title={t("trip.modal.cancel")}
+              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-white/70 text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-50 sm:h-auto sm:w-auto sm:px-4 sm:py-2.5 sm:text-[12.5px] sm:font-bold"
             >
-              {t("trip.modal.cancel")}
+              <X className="h-5 w-5 sm:hidden" strokeWidth={2.4} aria-hidden="true" />
+              <span className="hidden sm:inline">{t("trip.modal.cancel")}</span>
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-w-[132px] items-center justify-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-[12.5px] font-bold text-white shadow-[0_12px_24px_-14px_rgba(226,99,74,0.9)] transition-all duration-200 hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0"
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-coral px-5 text-[13.5px] font-bold text-white shadow-[0_12px_24px_-14px_rgba(226,99,74,0.9)] transition-all duration-200 hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0 sm:h-auto sm:min-w-[132px] sm:flex-none sm:py-2.5 sm:text-[12.5px]"
             >
               {submitting ? (
                 <>

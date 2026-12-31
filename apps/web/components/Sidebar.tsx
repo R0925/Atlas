@@ -14,10 +14,15 @@ import {
 import {
   BookOpen,
   CalendarDays,
+  Check,
   CloudOff,
+  Compass,
+  LayoutGrid,
+  MapPin,
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   Star,
   Timeline as TimelineIcon,
   WifiOff,
@@ -98,6 +103,8 @@ function PlaceCard({
   const { t, formatRating } = useI18n();
   const meta = CATEGORY_META[place.category];
   const status = STATUS_STYLES[place.status];
+  const StatusIcon = place.status === "dreaming" ? Sparkles : place.status === "planned" ? CalendarDays : Check;
+  const statusLabel = t(`status.${place.status}.label`);
 
   return (
     <button
@@ -105,51 +112,58 @@ function PlaceCard({
       onClick={() => onSelect(place)}
       aria-pressed={selected}
       className={cx(
-        "group flex w-full items-start gap-3 rounded-[20px] border p-3 text-start transition-[background-color,border-color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50",
+        "group flex min-h-[78px] w-full items-center gap-3.5 rounded-[22px] border p-3.5 text-start transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/50 sm:items-start sm:gap-3 sm:p-3",
         selected
           ? "border-forest/35 bg-white shadow-[0_14px_32px_-22px_rgba(28,42,36,0.55)] ring-1 ring-forest/10"
           : "border-line/75 bg-white/55 hover:-translate-y-px hover:border-line hover:bg-white hover:shadow-[0_12px_28px_-24px_rgba(28,42,36,0.45)]",
       )}
     >
       <span
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] transition-transform duration-200 group-hover:scale-[1.04]"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] transition-transform duration-200 group-hover:scale-[1.04] sm:h-11 sm:w-11 sm:rounded-[15px]"
         style={{ backgroundColor: meta.softColor, color: meta.color }}
       >
-        <CategoryIcon category={place.category} className="h-[21px] w-[21px]" strokeWidth={2.1} />
+        <CategoryIcon category={place.category} className="h-6 w-6 sm:h-[21px] sm:w-[21px]" strokeWidth={2.1} />
       </span>
 
       <span className="min-w-0 flex-1">
-        <span className="flex items-start justify-between gap-2">
-          <span className="truncate font-display text-[18px] font-semibold leading-[1.2] tracking-[-0.01em] text-ink">
+        <span className="flex items-center justify-between gap-2">
+          <span className="truncate font-display text-[19px] font-semibold leading-[1.2] tracking-[-0.01em] text-ink sm:text-[18px]">
             {place.name}
           </span>
           <span
+            aria-label={statusLabel}
+            title={statusLabel}
             className={cx(
-              "mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-[3px] text-[9.5px] font-extrabold uppercase tracking-[0.09em]",
+              "inline-flex shrink-0 items-center justify-center rounded-full sm:gap-1 sm:px-2 sm:py-[3px]",
               status.pill,
             )}
           >
-            <span className={cx("h-1.5 w-1.5 rounded-full", status.dot)} />
-            {t(`status.${place.status}.label`)}
+            <span className="flex h-8 w-8 items-center justify-center sm:hidden">
+              <StatusIcon className="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
+            </span>
+            <span className={cx("hidden h-1.5 w-1.5 rounded-full sm:block", status.dot)} />
+            <span className="hidden text-[9.5px] font-extrabold uppercase tracking-[0.09em] sm:inline">
+              {statusLabel}
+            </span>
           </span>
         </span>
 
-        <span className="mt-1 flex items-center gap-1.5 text-[12.5px] font-medium text-muted">
+        <span className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-muted sm:text-[12.5px] sm:font-medium">
           <span className="truncate">{place.country || t("common.somewhere")}</span>
-          <span className="text-line-strong" aria-hidden="true">
+          <span className="hidden text-line-strong sm:inline" aria-hidden="true">
             ·
           </span>
-          <span className="shrink-0">{t(`category.${place.category}.short`)}</span>
+          <span className="hidden shrink-0 sm:inline">{t(`category.${place.category}.short`)}</span>
           {place.rating ? (
-            <span className="ms-auto inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-bold text-[#9A6A16]">
-              <Star className="h-3 w-3 fill-current" strokeWidth={0} />
+            <span className="ms-auto inline-flex shrink-0 items-center gap-0.5 text-[12px] font-bold text-[#9A6A16]">
+              <Star className="h-3.5 w-3.5 fill-current sm:h-3 sm:w-3" strokeWidth={0} />
               {formatRating(place.rating)}
             </span>
           ) : null}
         </span>
 
         {place.notes ? (
-          <span className="mt-1.5 block truncate text-[12px] leading-relaxed text-muted/75">{place.notes}</span>
+          <span className="mt-1.5 hidden truncate text-[12px] leading-relaxed text-muted/75 sm:block">{place.notes}</span>
         ) : null}
       </span>
     </button>
@@ -272,18 +286,11 @@ export function Sidebar({
 }: SidebarProps) {
   const { t, dir, formatNumber, formatRating } = useI18n();
   const stats = useMemo(() => calculateStats(places), [places]);
-  const statusCounts: Record<PlaceStatus | "all", number> = {
-    all: stats.total,
-    dreaming: stats.dreaming,
-    planned: stats.planned,
-    visited: stats.visited,
-  };
 
   const peeked = sheetSnap === "peek";
   const handleLabel = t(sheetSnap === "expanded" ? "sidebar.sheetShowMap" : "sidebar.sheetShowMore");
   const tabs = ["places", "trips", "timeline"] as const;
   const activeTabIndex = Math.max(0, tabs.indexOf(activeTab));
-  const activeStatusIndex = status === "all" ? 0 : STATUS_KEYS.indexOf(status) + 1;
 
   return (
     <aside
@@ -319,8 +326,8 @@ export function Sidebar({
           </div>
         </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-4 divide-x divide-line rounded-2xl border border-line/80 bg-paper/70 py-2.5 lg:mt-4 lg:py-3">
+        {/* Stats — desktop summary; phones keep the sheet focused and show these in Profile instead. */}
+        <div className="hidden grid-cols-4 divide-x divide-line rounded-2xl border border-line/80 bg-paper/70 py-2.5 lg:mt-4 lg:grid lg:py-3">
           <Stat value={formatNumber(stats.total)} label={t("sidebar.stat.places")} />
           <Stat value={formatNumber(stats.countries)} label={t("sidebar.stat.countries")} />
           <Stat value={formatNumber(stats.visited)} label={t("sidebar.stat.visited")} />
@@ -346,7 +353,7 @@ export function Sidebar({
           {tabs.map((tab) => {
             const active = activeTab === tab;
             const tabCount = tab === "places" ? places.length : tab === "trips" ? trips.length : places.length + trips.length;
-            const Icon = tab === "places" ? Search : tab === "trips" ? BookOpen : TimelineIcon;
+            const Icon = tab === "places" ? MapPin : tab === "trips" ? BookOpen : TimelineIcon;
             const label =
               tab === "places"
                 ? t("sidebar.tab.places")
@@ -361,13 +368,13 @@ export function Sidebar({
                 aria-selected={active}
                 onClick={() => onTabChange(tab)}
                 className={cx(
-                  "relative z-10 flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[11.5px] font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                  "relative z-10 flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-2 text-[11px] font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 sm:flex-row sm:gap-1.5 sm:py-2.5 sm:text-[11.5px]",
                   active ? "text-cream" : "text-muted hover:bg-white/70 hover:text-ink",
                 )}
               >
-                <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" strokeWidth={2.3} aria-hidden="true" />
+                <Icon className="h-[18px] w-[18px] shrink-0 sm:h-3.5 sm:w-3.5" strokeWidth={2.3} aria-hidden="true" />
                 <span className="truncate">{label}</span>
-                <span className={cx("text-[10px] font-extrabold tabular-nums transition-colors duration-200", active ? "text-cream/60" : "text-muted/55")}>
+                <span className={cx("hidden text-[10px] font-extrabold tabular-nums transition-colors duration-200 sm:inline", active ? "text-cream/60" : "text-muted/55")}>
                   {formatNumber(tabCount)}
                 </span>
               </button>
@@ -390,35 +397,32 @@ export function Sidebar({
                 onChange={(event) => onSearchChange(event.target.value)}
                 placeholder={t("sidebar.searchPlaceholder")}
                 aria-label={t("sidebar.searchLabel")}
-                className="h-11 w-full rounded-2xl border border-line bg-white/70 ps-11 pe-10 text-[13.5px] font-medium text-ink placeholder:text-muted/65 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                className="h-12 w-full rounded-2xl border border-line bg-white/70 ps-11 pe-11 text-[14px] font-medium text-ink placeholder:text-muted/65 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
               />
               {search ? (
                 <button
                   type="button"
                   onClick={() => onSearchChange("")}
                   aria-label={t("sidebar.clearSearch")}
-                  className="absolute end-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-paper hover:text-ink"
+                  className="absolute end-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-paper hover:text-ink"
                 >
                   <X className="h-3.5 w-3.5" strokeWidth={2.5} />
                 </button>
               ) : null}
             </div>
 
-            {/* Status segmented control */}
+            {/* Status pills */}
             <div
               data-tour="status"
-              className="relative mt-3 flex items-center gap-1 rounded-2xl border border-line/70 bg-paper/70 p-1"
+              className="mt-2.5 grid grid-cols-4 gap-1.5"
               role="group"
               aria-label={t("sidebar.statusGroup")}
             >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-1 start-1 w-[calc((100%_-_1.25rem)/4)] rounded-xl bg-ink shadow-[0_6px_14px_-8px_rgba(28,42,36,0.8)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                style={{ transform: `translateX(${indicatorTransform(activeStatusIndex, dir)})` }}
-              />
               {(["all", ...STATUS_KEYS] as const).map((key) => {
                 const active = status === key;
                 const label = key === "all" ? t("sidebar.all") : t(`status.${key}.label`);
+                const Icon =
+                  key === "all" ? Compass : key === "dreaming" ? Sparkles : key === "planned" ? CalendarDays : Check;
                 return (
                   <button
                     key={key}
@@ -426,14 +430,14 @@ export function Sidebar({
                     onClick={() => onStatusChange(key)}
                     aria-pressed={active}
                     className={cx(
-                      "relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[12px] font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
-                      active ? "text-cream" : "text-muted hover:bg-white/70 hover:text-ink",
+                      "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl border px-1 py-1.5 text-[10.5px] font-extrabold leading-tight transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                      active
+                        ? "border-transparent bg-ink text-cream shadow-[0_8px_16px_-10px_rgba(28,42,36,0.8)]"
+                        : "border-line/80 bg-white/60 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
                     )}
                   >
-                    <span>{label}</span>
-                    <span className={cx("text-[10px] font-extrabold tabular-nums transition-colors duration-200", active ? "text-cream/60" : "text-muted/55")}>
-                      {formatNumber(statusCounts[key])}
-                    </span>
+                    <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2.3} aria-hidden="true" />
+                    <span className="max-w-full truncate">{label}</span>
                   </button>
                 );
               })}
@@ -443,19 +447,20 @@ export function Sidebar({
             <div
               data-tour="categories"
               inert={peeked}
-              className="scrollbar-none -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0"
+              className="scrollbar-none -mx-5 mt-2 flex gap-1.5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0"
             >
               <button
                 type="button"
                 onClick={() => onCategoryChange("all")}
                 aria-pressed={category === "all"}
                 className={cx(
-                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-extrabold transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
                   category === "all"
-                    ? "border-transparent bg-ink text-cream"
-                    : "border-line/80 bg-white/55 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
+                    ? "border-transparent bg-ink text-cream shadow-[0_8px_16px_-10px_rgba(28,42,36,0.8)]"
+                    : "border-line/80 bg-white/60 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
                 )}
               >
+                <LayoutGrid className="h-3.5 w-3.5 shrink-0" strokeWidth={2.3} aria-hidden="true" />
                 {t("sidebar.allTypes")}
               </button>
               {CATEGORY_KEYS.map((key) => {
@@ -468,10 +473,10 @@ export function Sidebar({
                     onClick={() => onCategoryChange(active ? "all" : key)}
                     aria-pressed={active}
                     className={cx(
-                      "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                      "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-extrabold transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
                       active
                         ? "border-transparent text-white shadow-[0_8px_16px_-10px_rgba(28,42,36,0.8)]"
-                        : "border-line/80 bg-white/55 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
+                        : "border-line/80 bg-white/60 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
                     )}
                     style={active ? { backgroundColor: meta.color } : undefined}
                   >
@@ -500,7 +505,7 @@ export function Sidebar({
                   {t("sidebar.clearFilters")}
                 </button>
               ) : (
-                <span className="text-[9.5px] font-bold uppercase tracking-[0.15em] text-muted/60">
+                <span className="hidden text-[9.5px] font-bold uppercase tracking-[0.15em] text-muted/60 sm:inline">
                   {t("sidebar.latestFirst")}
                 </span>
               )}
@@ -517,9 +522,9 @@ export function Sidebar({
             <button
               type="button"
               onClick={onCreateTrip}
-              className="inline-flex items-center gap-1 rounded-full bg-coral px-3 py-1.5 text-[11.5px] font-bold text-white shadow-[0_10px_20px_-12px_rgba(226,99,74,0.9)] transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.97] hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-coral px-3.5 text-[12px] font-bold text-white shadow-[0_10px_20px_-12px_rgba(226,99,74,0.9)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-coral-strong active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 lg:h-auto lg:gap-1 lg:px-3 lg:py-1.5 lg:text-[11.5px]"
             >
-              <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
+              <Plus className="h-4 w-4 lg:h-3.5 lg:w-3.5" strokeWidth={2.6} />
               {t("sidebar.newTrip")}
             </button>
           </div>
@@ -531,7 +536,7 @@ export function Sidebar({
                 {formatNumber(places.length + trips.length)}
               </span>
             </h2>
-            <span className="text-[9.5px] font-bold uppercase tracking-[0.15em] text-muted/60">
+            <span className="hidden text-[9.5px] font-bold uppercase tracking-[0.15em] text-muted/60 sm:inline">
               {t("sidebar.latestFirst")}
             </span>
           </div>
@@ -629,9 +634,9 @@ export function Sidebar({
             <button
               type="button"
               onClick={onCreateTrip}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-cream transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+              className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-bold text-cream transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 lg:h-auto lg:gap-1.5 lg:px-4 lg:py-2 lg:text-[12px]"
             >
-              <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+              <Plus className="h-4 w-4 lg:h-3.5 lg:w-3.5" strokeWidth={2.5} />
               {t("sidebar.newTrip")}
             </button>
           </div>

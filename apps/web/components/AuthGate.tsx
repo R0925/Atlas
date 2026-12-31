@@ -27,7 +27,6 @@ import { useI18n } from "@/lib/i18n/client";
 import type { DictionaryKey } from "@/lib/i18n/dictionaries";
 import { BrandMark } from "./BrandMark";
 import { LanguageSwitcher } from "./LanguageSwitcher";
-import { ThemeSwitcher } from "./ThemeSwitcher";
 import { AtlasApp } from "./AtlasApp";
 
 type AuthMode = "sign-in" | "sign-up";
@@ -188,7 +187,6 @@ export function AuthGate() {
     <main className="relative h-dvh overflow-x-hidden overflow-y-auto overscroll-contain bg-paper px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(5rem+env(safe-area-inset-top))] sm:px-6 lg:flex lg:justify-center lg:py-8">
       <div className="pointer-events-none absolute inset-0 [background-image:var(--atlas-body-image)]" />
       <div className="absolute end-4 top-4 z-20 flex items-center gap-2 sm:end-6 sm:top-6">
-        <ThemeSwitcher />
         <LanguageSwitcher />
       </div>
 
@@ -248,36 +246,36 @@ export function AuthGate() {
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-[460px] rounded-[30px] border border-white/80 bg-cream p-6 shadow-[0_32px_80px_-40px_rgba(28,42,36,0.32)] sm:p-9 lg:mx-0 lg:justify-self-end">
-          <div className="mb-7 flex items-center gap-3 lg:hidden">
-            <BrandMark className="h-11 w-11 rounded-[14px]" />
+        <section className="mx-auto w-full max-w-[460px] rounded-[26px] border border-white/80 bg-cream p-5 shadow-[0_32px_80px_-40px_rgba(28,42,36,0.32)] sm:rounded-[30px] sm:p-9 lg:mx-0 lg:justify-self-end">
+          <div className="mb-6 flex items-center gap-3 sm:mb-7 lg:hidden">
+            <BrandMark className="h-12 w-12 rounded-[16px] sm:h-11 sm:w-11 sm:rounded-[14px]" />
             <div>
-              <p className="font-display text-[27px] font-semibold leading-none tracking-[-0.025em] text-ink">
+              <p className="font-display text-[28px] font-semibold leading-none tracking-[-0.025em] text-ink sm:text-[27px]">
                 Atlas<span className="text-coral">.</span>
               </p>
-              <p className="mt-1.5 text-[11.5px] font-medium text-muted">{t("sidebar.tagline")}</p>
+              <p className="mt-1.5 text-[12px] font-medium text-muted sm:text-[11.5px]">{t("sidebar.tagline")}</p>
             </div>
           </div>
 
           {checking || !providersLoaded ? (
-            <div className="flex min-h-[420px] items-center justify-center gap-3 text-muted" role="status">
+            <div className="flex min-h-[340px] items-center justify-center gap-3 text-muted sm:min-h-[420px]" role="status">
               <LoaderCircle className="h-5 w-5 animate-spin text-forest" />
               <span className="text-[13px] font-semibold">{t("auth.checking")}</span>
             </div>
           ) : (
             <>
-              <div className="mb-6">
-                <p className="atlas-label">{t("auth.formEyebrow")}</p>
-                <h2 className="mt-1 font-display text-[29px] font-semibold leading-tight tracking-[-0.025em] text-ink">
+              <div className="mb-5 sm:mb-6">
+                <p className="atlas-label hidden sm:block">{t("auth.formEyebrow")}</p>
+                <h2 className="font-display text-[27px] font-semibold leading-tight tracking-[-0.025em] text-ink sm:mt-1 sm:text-[29px]">
                   {t(mode === "sign-in" ? "auth.signInTitle" : "auth.signUpTitle")}
                 </h2>
-                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+                <p className="mt-1.5 hidden text-[12.5px] leading-relaxed text-muted sm:mt-2 sm:block">
                   {t(mode === "sign-in" ? "auth.signInBody" : "auth.signUpBody")}
                 </p>
               </div>
 
               {error ? (
-                <p className="mb-5 rounded-xl border border-coral/25 bg-coral/10 px-3.5 py-3 text-[12.5px] font-semibold leading-relaxed text-danger" role="alert">
+                <p className="mb-5 rounded-xl border border-coral/25 bg-coral/10 px-3.5 py-3.5 text-[13px] font-semibold leading-relaxed text-danger sm:py-3 sm:text-[12.5px]" role="alert">
                   {t(error)}
                 </p>
               ) : null}
@@ -293,16 +291,16 @@ export function AuthGate() {
                           type="button"
                           onClick={() => void handleOAuthSignIn(provider)}
                           disabled={busy}
-                          className="group inline-flex h-12 w-full items-center gap-3 rounded-2xl border border-line bg-white px-4 text-[12.5px] font-extrabold text-ink shadow-[0_5px_15px_-12px_rgba(28,42,36,0.55)] transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px hover:border-line-strong hover:bg-paper/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35 disabled:cursor-wait disabled:opacity-65"
+                          className="group inline-flex h-[52px] w-full items-center gap-3 rounded-2xl border border-line bg-white px-4 text-[13px] font-extrabold text-ink shadow-[0_5px_15px_-12px_rgba(28,42,36,0.55)] transition-[border-color,background-color,transform] duration-200 active:scale-[0.99] hover:-translate-y-px hover:border-line-strong hover:bg-paper/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35 disabled:cursor-wait disabled:opacity-65 sm:h-12 sm:text-[12.5px] sm:active:scale-100"
                         >
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center text-ink">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center text-ink sm:h-7 sm:w-7">
                             {pending ? <LoaderCircle className="h-[18px] w-[18px] animate-spin" /> : <ProviderMark provider={provider} />}
                           </span>
                           <span className="flex-1 text-start">
                             {t(pending ? "auth.redirectingTo" : "auth.continueWithProvider", { provider: provider.name })}
                           </span>
                           {pending ? null : (
-                            <ArrowRight className="h-4 w-4 text-muted/70 transition-transform duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
+                            <ArrowRight className="h-[18px] w-[18px] text-muted/70 transition-transform duration-200 group-hover:translate-x-0.5 sm:h-4 sm:w-4 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
                           )}
                         </button>
                       );
@@ -320,7 +318,7 @@ export function AuthGate() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 {mode === "sign-up" ? (
                   <label className="block">
-                    <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.name")}</span>
+                    <span className="mb-2 block text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted sm:mb-1.5 sm:text-[10px]">{t("auth.name")}</span>
                     <span className="relative block">
                       <UserRound className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
                       <input
@@ -330,14 +328,14 @@ export function AuthGate() {
                         value={name}
                         onChange={(event) => setName(event.target.value)}
                         placeholder={t("auth.namePlaceholder")}
-                        className="h-12 w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[14px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                        className="h-[52px] w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[15px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10 sm:h-12 sm:text-[14px]"
                       />
                     </span>
                   </label>
                 ) : null}
 
                 <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.email")}</span>
+                  <span className="mb-2 block text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted sm:mb-1.5 sm:text-[10px]">{t("auth.email")}</span>
                   <span className="relative block">
                     <Mail className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
                     <input
@@ -348,13 +346,13 @@ export function AuthGate() {
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       placeholder={t("auth.emailPlaceholder")}
-                      className="h-12 w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[14px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                      className="h-[52px] w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[15px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10 sm:h-12 sm:text-[14px]"
                     />
                   </span>
                 </label>
 
                 <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.password")}</span>
+                  <span className="mb-2 block text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted sm:mb-1.5 sm:text-[10px]">{t("auth.password")}</span>
                   <span className="relative block">
                     <LockKeyhole className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
                     <input
@@ -366,14 +364,14 @@ export function AuthGate() {
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       placeholder={t(mode === "sign-up" ? "auth.passwordHint" : "auth.passwordPlaceholder")}
-                      className="h-12 w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[14px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                      className="h-[52px] w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[15px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10 sm:h-12 sm:text-[14px]"
                     />
                   </span>
                 </label>
 
                 {mode === "sign-up" ? (
                   <label className="block">
-                    <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">{t("auth.confirmPassword")}</span>
+                    <span className="mb-2 block text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted sm:mb-1.5 sm:text-[10px]">{t("auth.confirmPassword")}</span>
                     <span className="relative block">
                       <LockKeyhole className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/70" aria-hidden="true" />
                       <input
@@ -385,7 +383,7 @@ export function AuthGate() {
                         value={confirmPassword}
                         onChange={(event) => setConfirmPassword(event.target.value)}
                         placeholder={t("auth.confirmPasswordPlaceholder")}
-                        className="h-12 w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[14px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10"
+                        className="h-[52px] w-full rounded-2xl border border-line bg-white/80 ps-11 pe-4 text-[15px] font-medium text-ink placeholder:text-muted/50 focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10 sm:h-12 sm:text-[14px]"
                       />
                     </span>
                   </label>
@@ -394,15 +392,21 @@ export function AuthGate() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 text-[13px] font-bold text-cream shadow-[0_12px_28px_-18px_rgba(28,42,36,0.7)] transition-colors hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60"
+                  className="mt-2 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-coral px-4 text-[14px] font-bold text-white shadow-[0_12px_28px_-16px_rgba(226,99,74,0.75)] transition-colors hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-60 sm:h-12 sm:bg-ink sm:text-[13px] sm:text-cream sm:shadow-[0_12px_28px_-18px_rgba(28,42,36,0.7)] sm:hover:bg-forest-dark sm:focus-visible:ring-forest/40"
                 >
                   {t(submitting ? "auth.working" : mode === "sign-in" ? "auth.signIn" : "auth.createAccount")}
-                  {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4 rtl:rotate-180" />}
+                  {submitting ? (
+                    <LoaderCircle className="h-[18px] w-[18px] animate-spin sm:h-4 sm:w-4" />
+                  ) : (
+                    <ArrowRight className="h-[18px] w-[18px] rtl:rotate-180 sm:h-4 sm:w-4" />
+                  )}
                 </button>
               </form>
 
-              <div className="mt-6 border-t border-line pt-5 text-center text-[12px] text-muted">
-                <span>{t(mode === "sign-in" ? "auth.noAccount" : "auth.hasAccount")}</span>{" "}
+              <div className="mt-5 flex flex-col items-center gap-2.5 text-center sm:mt-6 sm:block sm:border-t sm:border-line sm:pt-5 sm:text-[12px] sm:text-muted">
+                <span className="text-[12.5px] text-muted sm:text-[12px]">
+                  {t(mode === "sign-in" ? "auth.noAccount" : "auth.hasAccount")}
+                </span>
                 <button
                   type="button"
                   onClick={() => {
@@ -410,12 +414,13 @@ export function AuthGate() {
                     setConfirmPassword("");
                     setError(null);
                   }}
-                  className="font-extrabold text-forest underline decoration-forest/25 underline-offset-4 hover:text-forest-dark"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line-strong bg-white/75 px-4 text-[13px] font-extrabold text-forest transition-colors hover:border-forest/40 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 sm:h-auto sm:w-auto sm:border-0 sm:bg-transparent sm:p-0 sm:text-[12px] sm:underline sm:decoration-forest/25 sm:underline-offset-4 sm:hover:bg-transparent sm:hover:text-forest-dark"
                 >
                   {t(mode === "sign-in" ? "auth.switchToSignUp" : "auth.switchToSignIn")}
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180 sm:hidden" aria-hidden="true" />
                 </button>
               </div>
-              <p className="mt-5 text-center text-[10.5px] leading-relaxed text-muted/75">{t("auth.privacyNote")}</p>
+              <p className="mt-4 text-center text-[11px] leading-relaxed text-muted/75 sm:mt-5 sm:text-[10.5px]">{t("auth.privacyNote")}</p>
             </>
           )}
         </section>

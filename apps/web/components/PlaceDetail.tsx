@@ -8,7 +8,20 @@ import {
   type PlaceStatus,
 } from "@atlas/shared";
 import Image from "next/image";
-import { ArrowUpRight, CalendarDays, ImagePlus, LoaderCircle, MapPin, Pencil, Star, Trash2, Video, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  Check,
+  ImagePlus,
+  LoaderCircle,
+  MapPin,
+  Pencil,
+  Sparkles,
+  Star,
+  Trash2,
+  Video,
+  X,
+} from "lucide-react";
 import {
   deletePlaceImage,
   deletePlaceVideo,
@@ -263,13 +276,13 @@ export function PlaceDetail({
             type="button"
             onClick={onClose}
             aria-label={t("detail.close")}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/75 text-muted ring-1 ring-ink/5 transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/75 text-muted ring-1 ring-ink/5 transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 lg:h-8 lg:w-8"
           >
-            <X className="h-4 w-4" strokeWidth={2.4} />
+            <X className="h-[18px] w-[18px] lg:h-4 lg:w-4" strokeWidth={2.4} />
           </button>
         </div>
 
-        <h2 className="relative mt-4 font-display text-[31px] font-semibold leading-[1.04] tracking-[-0.025em] text-ink">
+        <h2 className="relative mt-3 font-display text-[28px] font-semibold leading-[1.06] tracking-[-0.025em] text-ink lg:mt-4 lg:text-[31px]">
           {place.name}
         </h2>
       </div>
@@ -285,6 +298,7 @@ export function PlaceDetail({
             {STATUS_KEYS.map((key) => {
               const active = place.status === key;
               const style = STATUS_STYLES[key];
+              const StatusIcon = key === "dreaming" ? Sparkles : key === "planned" ? CalendarDays : Check;
               return (
                 <button
                   key={key}
@@ -293,19 +307,25 @@ export function PlaceDetail({
                   onClick={() => void changeStatus(key)}
                   aria-pressed={active}
                   className={cx(
-                    "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60",
+                    "flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60 lg:min-h-0 lg:flex-row lg:gap-1.5 lg:py-2",
                     active
                       ? cx("border-transparent shadow-[0_8px_16px_-12px_rgba(28,42,36,0.7)]", style.pill)
                       : "border-line/80 bg-white/50 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
                   )}
                 >
-                  <span className={cx("h-1.5 w-1.5 rounded-full", style.dot)} aria-hidden="true" />
-                  {t(`status.${key}.label`)}
+                  <StatusIcon className="h-[22px] w-[22px] shrink-0 lg:hidden" strokeWidth={2.3} aria-hidden="true" />
+                  <span
+                    className={cx("hidden h-1.5 w-1.5 shrink-0 rounded-full lg:block", style.dot)}
+                    aria-hidden="true"
+                  />
+                  <span className="max-w-full truncate">{t(`status.${key}.label`)}</span>
                 </button>
               );
             })}
           </div>
-          <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted/80">{t(`status.${place.status}.description`)}</p>
+          <p className="mt-1.5 hidden text-[11.5px] leading-relaxed text-muted/80 lg:block">
+            {t(`status.${place.status}.description`)}
+          </p>
         </div>
 
         {/* Rating */}
@@ -323,7 +343,9 @@ export function PlaceDetail({
                   {t("detail.clearRating")}
                 </button>
               ) : (
-                <span className="text-[10.5px] font-semibold text-muted/75">{t("detail.tapToRate")}</span>
+                <span className="hidden text-[10.5px] font-semibold text-muted/75 lg:inline">
+                  {t("detail.tapToRate")}
+                </span>
               )}
             </div>
             <div className="mt-1.5 flex items-center gap-1" role="group" aria-label={t("detail.rateGroup")}>
@@ -339,11 +361,11 @@ export function PlaceDetail({
                       star: formatNumber(star),
                     })}
                     aria-pressed={place.rating === star}
-                    className="rounded-md p-0.5 transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60"
+                    className="rounded-lg p-1 transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60 lg:p-0.5"
                   >
                     <Star
                       className={cx(
-                        "h-[22px] w-[22px] transition-colors",
+                        "h-7 w-7 transition-colors lg:h-[22px] lg:w-[22px]",
                         filled ? "fill-[#E3A53F] text-[#E3A53F]" : "fill-transparent text-line-strong hover:text-[#D9B36B]",
                       )}
                       strokeWidth={1.9}
@@ -397,26 +419,34 @@ export function PlaceDetail({
                 {count(videos.length, "detail.videoCount.one", "detail.videoCount.other")}
               </span>
             </div>
-            <p className="mt-1 text-[10px] leading-relaxed text-muted/70">{t("detail.galleryHelp")}</p>
+            <p className="mt-1 hidden text-[10px] leading-relaxed text-muted/70 lg:block">{t("detail.galleryHelp")}</p>
           </div>
 
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2.5 grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:gap-1.5">
             <button
               type="button"
               onClick={() => imageInputRef.current?.click()}
               disabled={imagesUploading || images.length >= MAX_PLACE_IMAGES}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-white/70 px-2.5 py-1.5 text-[10.5px] font-bold text-forest transition-colors hover:border-forest/40 hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-50"
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-white/70 px-3 text-[12px] font-bold text-forest transition-colors hover:border-forest/40 hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-50 lg:h-auto lg:gap-1 lg:rounded-full lg:px-2.5 lg:py-1.5 lg:text-[10.5px]"
             >
-              {imagesUploading ? <LoaderCircle className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />}
+              {imagesUploading ? (
+                <LoaderCircle className="h-4 w-4 animate-spin lg:h-3 lg:w-3" />
+              ) : (
+                <ImagePlus className="h-4 w-4 lg:h-3 lg:w-3" />
+              )}
               {t(imagesUploading ? "detail.uploadingPhotos" : "detail.addPhotos")}
             </button>
             <button
               type="button"
               onClick={() => videoInputRef.current?.click()}
               disabled={videosUploading || videos.length >= MAX_PLACE_VIDEOS}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-white/70 px-2.5 py-1.5 text-[10.5px] font-bold text-forest transition-colors hover:border-forest/40 hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-50"
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-white/70 px-3 text-[12px] font-bold text-forest transition-colors hover:border-forest/40 hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-50 lg:h-auto lg:gap-1 lg:rounded-full lg:px-2.5 lg:py-1.5 lg:text-[10.5px]"
             >
-              {videosUploading ? <LoaderCircle className="h-3 w-3 animate-spin" /> : <Video className="h-3 w-3" />}
+              {videosUploading ? (
+                <LoaderCircle className="h-4 w-4 animate-spin lg:h-3 lg:w-3" />
+              ) : (
+                <Video className="h-4 w-4 lg:h-3 lg:w-3" />
+              )}
               {t(videosUploading ? "detail.uploadingVideos" : "detail.addVideos")}
             </button>
             <input
@@ -547,10 +577,10 @@ export function PlaceDetail({
             href={`https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lng}#map=10/${place.lat}/${place.lng}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-cream px-2.5 py-1.5 text-[10.5px] font-bold text-forest transition-colors hover:border-forest/40 hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-cream px-3 text-[12px] font-bold text-forest transition-colors hover:border-forest/40 hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 lg:h-auto lg:rounded-full lg:px-2.5 lg:py-1.5 lg:text-[10.5px]"
           >
             {t("detail.openMap")}
-            <ArrowUpRight className="h-3 w-3" strokeWidth={2.5} />
+            <ArrowUpRight className="h-4 w-4 lg:h-3 lg:w-3" strokeWidth={2.5} />
           </a>
         </div>
 
@@ -566,7 +596,7 @@ export function PlaceDetail({
       </div>
 
       {/* Footer actions */}
-      <div className="shrink-0 border-t border-line/80 bg-cream/95 px-5 py-3.5 backdrop-blur">
+      <div className="shrink-0 border-t border-line/80 bg-cream/95 px-5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] pt-3.5 backdrop-blur lg:pb-3.5">
         {confirmingDelete ? (
           <div className="rounded-2xl border border-coral/25 bg-coral/[0.07] p-3">
             <p className="text-[12.5px] font-bold text-ink">{t("detail.confirmTitle", { name: place.name })}</p>
@@ -576,7 +606,7 @@ export function PlaceDetail({
                 type="button"
                 onClick={() => setConfirmingDelete(false)}
                 disabled={busy}
-                className="flex-1 rounded-xl border border-line-strong bg-white px-3 py-2 text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-60"
+                className="h-12 flex-1 rounded-xl border border-line-strong bg-white px-3 text-[13px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-60 lg:h-auto lg:py-2 lg:text-[12px]"
               >
                 {t("detail.keepIt")}
               </button>
@@ -584,7 +614,7 @@ export function PlaceDetail({
                 type="button"
                 onClick={() => void removePlace()}
                 disabled={busy}
-                className="flex-1 rounded-xl bg-coral px-3 py-2 text-[12px] font-bold text-white transition-colors hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70"
+                className="h-12 flex-1 rounded-xl bg-coral px-3 text-[13px] font-bold text-white transition-colors hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70 lg:h-auto lg:py-2 lg:text-[12px]"
               >
                 {pending === "delete" ? t("detail.removing") : t("detail.removePlace")}
               </button>
@@ -596,9 +626,9 @@ export function PlaceDetail({
               type="button"
               onClick={onEdit}
               disabled={busy}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-[12.5px] font-bold text-cream transition-[background-color,border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-60"
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ink px-4 text-[13.5px] font-bold text-cream transition-[background-color,border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-forest-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-60 lg:h-auto lg:gap-1.5 lg:py-2.5 lg:text-[12.5px]"
             >
-              <Pencil className="h-3.5 w-3.5" strokeWidth={2.3} />
+              <Pencil className="h-4 w-4 lg:h-3.5 lg:w-3.5" strokeWidth={2.3} />
               {t("detail.editPlace")}
             </button>
             <button
@@ -606,9 +636,9 @@ export function PlaceDetail({
               onClick={() => setConfirmingDelete(true)}
               disabled={busy}
               aria-label={t("detail.removeAria", { name: place.name })}
-              className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-line-strong bg-white/70 text-muted transition-colors hover:border-coral/30 hover:bg-coral/10 hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:opacity-60"
+              className="flex h-12 w-12 items-center justify-center rounded-xl border border-line-strong bg-white/70 text-muted transition-colors hover:border-coral/30 hover:bg-coral/10 hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:opacity-60 lg:h-[38px] lg:w-[38px]"
             >
-              <Trash2 className="h-4 w-4" strokeWidth={2.1} />
+              <Trash2 className="h-5 w-5 lg:h-4 lg:w-4" strokeWidth={2.1} />
             </button>
           </div>
         )}

@@ -13,7 +13,7 @@ import {
   type PlaceInput,
   type PlaceStatus,
 } from "@atlas/shared";
-import { Check, LoaderCircle, MapPin, Search, Star, X } from "lucide-react";
+import { CalendarDays, Check, LoaderCircle, MapPin, Search, Sparkles, Star, X } from "lucide-react";
 import { ApiClientError, geocodePlaces } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { cx } from "@/lib/format";
@@ -36,7 +36,7 @@ interface PlaceModalProps {
 type GeoStatus = "idle" | "loading" | "done" | "error";
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-line bg-white/75 px-3.5 text-[13.5px] font-medium text-ink placeholder:text-muted/50 transition-colors focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10";
+  "h-12 w-full rounded-xl border border-line bg-white/75 px-3.5 text-[14px] font-medium text-ink placeholder:text-muted/50 transition-colors focus:border-forest/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/10 sm:h-11 sm:text-[13.5px]";
 
 /** Slide the category highlight across the 3x2 grid, mirrored for RTL. */
 function categoryPillTransform(index: number, dir: "ltr" | "rtl"): string {
@@ -82,7 +82,7 @@ function Field({
 }
 
 export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
-  const { t, dir, locale, formatNumber, formatCoordinates } = useI18n();
+  const { t, dir, locale, formatNumber, formatRating, formatCoordinates } = useI18n();
   const editing = state.mode === "edit" ? state.place : null;
   const pinCoords = state.mode === "create" ? state.initialCoords ?? null : null;
 
@@ -310,20 +310,25 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
         aria-labelledby="place-modal-title"
         className="atlas-modal flex max-h-[94dvh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-[28px] border border-white/50 bg-cream shadow-[0_35px_90px_-25px_rgba(15,30,24,0.65)] sm:max-h-[90dvh] sm:rounded-[28px]"
       >
+        {/* Mobile sheet handle */}
+        <div className="flex h-6 shrink-0 items-center justify-center sm:hidden" aria-hidden="true">
+          <span className="h-1.5 w-11 rounded-full bg-ink/20" />
+        </div>
+
         {/* Header */}
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line/70 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line/70 px-5 pb-3 pt-1 sm:items-start sm:px-7 sm:pb-4 sm:pt-6">
           <div>
-            <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.17em] text-coral">
+            <p className="hidden items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.17em] text-coral sm:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-coral" aria-hidden="true" />
               {editing ? t("modal.eyebrow.edit") : pinCoords ? t("modal.eyebrow.newPin") : t("modal.eyebrow.newPlace")}
             </p>
             <h2
               id="place-modal-title"
-              className="mt-1.5 font-display text-[26px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink sm:text-[28px]"
+              className="font-display text-[22px] font-semibold leading-[1.15] tracking-[-0.02em] text-ink sm:mt-1.5 sm:text-[28px]"
             >
               {editing ? t("modal.title.edit") : t("modal.title.create")}
             </h2>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+            <p className="mt-1 hidden text-[12.5px] leading-relaxed text-muted sm:block">
               {editing ? t("modal.subtitle.edit") : t("modal.subtitle.create")}
             </p>
           </div>
@@ -332,9 +337,9 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
             onClick={onClose}
             disabled={closeDisabled}
             aria-label={t("modal.close")}
-            className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-white/60 text-muted transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-50"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-white/70 text-muted transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-50 sm:mt-0.5 sm:h-9 sm:w-9"
           >
-            <X className="h-4 w-4" strokeWidth={2.3} />
+            <X className="h-[18px] w-[18px] sm:h-4 sm:w-4" strokeWidth={2.3} />
           </button>
         </div>
 
@@ -370,7 +375,7 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                       if (results.length > 0 && query.trim() !== skipSearchRef.current) setGeoOpen(true);
                     }}
                     placeholder={t("modal.searchPlaceholder")}
-                    className={cx(inputClass, "ps-10 pe-10")}
+                    className={cx(inputClass, "h-12 ps-10 pe-10 sm:h-11")}
                   />
                   {geoStatus === "loading" ? (
                     <LoaderCircle
@@ -425,7 +430,7 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                   </div>
                 ) : null}
 
-                <p className="mt-1.5 text-[11px] leading-relaxed text-muted/70">{t("modal.pickHint")}</p>
+                <p className="mt-1.5 hidden text-[11px] leading-relaxed text-muted/70 sm:block">{t("modal.pickHint")}</p>
               </div>
             ) : null}
 
@@ -488,14 +493,14 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                       }}
                       aria-pressed={active}
                       className={cx(
-                        "relative z-10 flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-[12px] font-bold transition-[color,border-color,background-color,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                        "relative z-10 flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-[color,border-color,background-color,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 sm:min-h-0 sm:flex-row sm:gap-1.5 sm:py-2.5 sm:text-[12px]",
                         active
                           ? "border-transparent text-white"
                           : "border-line/80 bg-white/60 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
                       )}
                     >
-                      <CategoryIcon category={key} className="h-4 w-4 shrink-0" strokeWidth={2.2} />
-                      <span>{t(`category.${key}.short`)}</span>
+                      <CategoryIcon category={key} className="h-[22px] w-[22px] shrink-0 sm:h-4 sm:w-4" strokeWidth={2.2} />
+                      <span className="max-w-full truncate">{t(`category.${key}.short`)}</span>
                     </button>
                   );
                 })}
@@ -509,6 +514,7 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                 {STATUS_KEYS.map((key) => {
                   const active = status === key;
                   const style = STATUS_STYLES[key];
+                  const StatusIcon = key === "dreaming" ? Sparkles : key === "planned" ? CalendarDays : Check;
                   return (
                     <button
                       key={key}
@@ -516,14 +522,18 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                       onClick={() => changeStatus(key)}
                       aria-pressed={active}
                       className={cx(
-                        "flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-[12px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40",
+                        "flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 sm:min-h-0 sm:flex-row sm:gap-1.5 sm:py-2.5 sm:text-[12px]",
                         active
                           ? cx("border-transparent shadow-[0_10px_18px_-12px_rgba(28,42,36,0.6)]", style.pill)
                           : "border-line/80 bg-white/60 text-muted hover:border-line-strong hover:bg-white hover:text-ink",
                       )}
                     >
-                      <span className={cx("h-1.5 w-1.5 rounded-full", style.dot)} aria-hidden="true" />
-                      {t(`status.${key}.label`)}
+                      <StatusIcon className="h-[22px] w-[22px] shrink-0 sm:hidden" strokeWidth={2.3} aria-hidden="true" />
+                      <span
+                        className={cx("hidden h-1.5 w-1.5 shrink-0 rounded-full sm:block", style.dot)}
+                        aria-hidden="true"
+                      />
+                      <span className="max-w-full truncate">{t(`status.${key}.label`)}</span>
                     </button>
                   );
                 })}
@@ -532,16 +542,29 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
 
             {/* Rating when visited */}
             {status === "visited" ? (
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-paper/60 px-4 py-3">
-                <div>
-                  <p className="atlas-label">{t("modal.yourRating")}</p>
-                  <p className="mt-0.5 text-[11.5px] text-muted/80">
-                    {rating
-                      ? t("modal.ratingSet", { rating: formatNumber(rating) })
-                      : t("modal.ratingEmpty")}
-                  </p>
+              <div className="rounded-2xl border border-line/80 bg-paper/55 px-3.5 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="atlas-label">{t("modal.yourRating")}</span>
+                  {rating ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRating(null);
+                        clearError("rating");
+                      }}
+                      className="text-[10.5px] font-bold text-muted underline decoration-line-strong underline-offset-2 transition-colors hover:text-ink"
+                    >
+                      {t("detail.clearRating")}
+                    </button>
+                  ) : (
+                    <span className="text-[10.5px] font-semibold text-muted/75">{t("detail.tapToRate")}</span>
+                  )}
                 </div>
-                <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t("modal.ratingGroup")}>
+                <div
+                  className="mt-1.5 flex items-center gap-1"
+                  role="group"
+                  aria-label={t("modal.ratingGroup")}
+                >
                   {[1, 2, 3, 4, 5].map((star) => {
                     const filled = rating !== null && star <= rating;
                     return (
@@ -556,11 +579,11 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                           star: formatNumber(star),
                         })}
                         aria-pressed={rating === star}
-                        className="rounded-md p-0.5 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+                        className="rounded-lg p-1 transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 sm:p-0.5"
                       >
                         <Star
                           className={cx(
-                            "h-[21px] w-[21px]",
+                            "h-7 w-7 transition-colors sm:h-[22px] sm:w-[22px]",
                             filled ? "fill-[#E3A53F] text-[#E3A53F]" : "fill-transparent text-line-strong hover:text-[#D9B36B]",
                           )}
                           strokeWidth={1.9}
@@ -568,6 +591,11 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                       </button>
                     );
                   })}
+                  {rating ? (
+                    <span className="ms-1.5 font-display text-[17px] font-semibold text-ink">
+                      {formatRating(rating)}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             ) : null}
@@ -613,7 +641,7 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
                 <button
                   type="button"
                   onClick={toggleManualCoords}
-                  className="shrink-0 rounded-full px-2 py-1 text-[11px] font-bold text-forest underline decoration-forest/30 underline-offset-2 transition-colors hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+                  className="shrink-0 rounded-full px-3 py-2 text-[12px] font-bold text-forest underline decoration-forest/30 underline-offset-2 transition-colors hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 sm:px-2 sm:py-1 sm:text-[11px]"
                 >
                   {showCoords ? t("modal.done") : coords ? t("modal.adjust") : t("modal.enterManually")}
                 </button>
@@ -687,19 +715,22 @@ export function PlaceModal({ state, onClose, onSubmit }: PlaceModalProps) {
           </div>
 
           {/* Footer */}
-          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-line/70 bg-cream/95 px-5 py-4 sm:px-7">
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-line/70 bg-cream/95 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pb-4">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-xl border border-line-strong bg-white/70 px-4 py-2.5 text-[12.5px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-50"
+              aria-label={t("modal.cancel")}
+              title={t("modal.cancel")}
+              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-white/70 text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:opacity-50 sm:h-auto sm:w-auto sm:px-4 sm:py-2.5 sm:text-[12.5px] sm:font-bold"
             >
-              {t("modal.cancel")}
+              <X className="h-5 w-5 sm:hidden" strokeWidth={2.4} aria-hidden="true" />
+              <span className="hidden sm:inline">{t("modal.cancel")}</span>
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-w-[132px] items-center justify-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-[12.5px] font-bold text-white shadow-[0_12px_24px_-14px_rgba(226,99,74,0.9)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0"
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-coral px-5 text-[13.5px] font-bold text-white shadow-[0_12px_24px_-14px_rgba(226,99,74,0.9)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-coral-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0 sm:h-auto sm:min-w-[132px] sm:flex-none sm:py-2.5 sm:text-[12.5px]"
             >
               {submitting ? (
                 <>

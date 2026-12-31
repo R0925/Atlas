@@ -67,6 +67,7 @@ export function AppTour({
 
       if (steps.length <= 1) return;
 
+      const compact = window.matchMedia("(max-width: 639px)").matches;
       const driverObj = driver({
         steps,
         animate: true,
@@ -74,9 +75,9 @@ export function AppTour({
         allowClose: true,
         overlayColor: "#10231d",
         overlayOpacity: 0.7,
-        stagePadding: 6,
-        stageRadius: 16,
-        popoverOffset: 12,
+        stagePadding: compact ? 9 : 6,
+        stageRadius: compact ? 18 : 16,
+        popoverOffset: compact ? 14 : 12,
         showProgress: true,
         progressText: t("tour.progress"),
         nextBtnText: t("tour.next"),
