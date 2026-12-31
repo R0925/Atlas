@@ -1,3 +1,4 @@
+import type { AuthUser } from "./auth";
 import type {
   GeocodeResponse,
   GeocodeResult,
@@ -190,4 +191,27 @@ export async function deletePlaceVideo(placeId: string, videoId: string): Promis
     `/api/places/${encodeURIComponent(placeId)}/videos/${encodeURIComponent(videoId)}`,
     { method: "DELETE" },
   );
+}
+
+export async function updateProfile(input: { name: string }): Promise<AuthUser> {
+  const response = await request<{ data: AuthUser }>("/api/profile", { method: "PATCH", body: input });
+  return response.data;
+}
+
+export function avatarUrl(image: string | null | undefined): string | null {
+  if (!image) return null;
+  if (image.startsWith("/api/")) return `${API_BASE}${image}`;
+  return image;
+}
+
+export async function uploadAvatar(file: File): Promise<AuthUser> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await request<{ data: AuthUser }>("/api/profile/avatar", { method: "POST", body });
+  return response.data;
+}
+
+export async function removeAvatar(): Promise<AuthUser> {
+  const response = await request<{ data: AuthUser }>("/api/profile/avatar", { method: "DELETE" });
+  return response.data;
 }

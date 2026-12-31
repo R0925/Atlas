@@ -151,6 +151,12 @@ export const placeUpdateSchema = z
     message: "Provide at least one field to update",
   });
 
+export const profileUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1, "Give your profile a name").max(80, "Keep the name under 80 characters"),
+  })
+  .strict();
+
 export const placeSchema = z
   .object({
     id: z.uuid(),
@@ -253,6 +259,7 @@ export const tripSchema = z
   })
   .strict();
 
+export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
 export type PlaceInput = z.infer<typeof placeInputSchema>;
 export type PlaceUpdateInput = z.infer<typeof placeUpdateSchema>;
 export type Place = z.infer<typeof placeSchema>;

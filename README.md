@@ -14,7 +14,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 - **Trips & chapters** — group places into named, optionally dated chapters with notes and a cover photo chosen from any stop's gallery. Reorder the route stops, see stop/visited/distance totals and a timeline, and view the chapter's route drawn across the map.
 - **Scrapbook timeline** — a chronological journal tab grouping places and chapters by month and year (in the active language's calendar), with paper-textured cards, tape/stamp accents, field-note excerpts, and one-tap jump to the matching place or chapter on the map.
 - **Stats at a glance** — total places, countries, visited count, and average rating.
-- **Private accounts** — sign up and sign in with a name, email, and password, or continue with Google, GitHub, or a generic OAuth2/OIDC provider configured on the server. Better Auth stores password hashes, linked OAuth accounts, and expiring sessions in MongoDB. Every place API request is scoped to the signed-in user, and logged-out visitors never receive journal data.
+- **Private accounts** — sign up and sign in with a name, email, and password, or continue with Google, GitHub, or a generic OAuth2/OIDC provider configured on the server. Better Auth stores password hashes, linked OAuth accounts, and expiring sessions in MongoDB. Each account has a profile where you can change your display name and upload or remove a private avatar (stored in GridFS). Every place API request is scoped to the signed-in user, and logged-out visitors never receive journal data.
 - **Works on phones and desktops** — on small screens the map goes full-bleed and the sidebar becomes a draggable bottom-sheet drawer with three snap points (peek, mid, expanded). Drag the handle, tap it, or use the keyboard to uncover more of the map or more of the list; the detail view becomes a sheet as well.
 - **English and Persian, with full RTL** — every route lives under `/en` or `/fa`, and a language pill in the top bar switches between them. Persian mirrors the whole layout (sidebar, map tools, detail sheet, modal, toasts), uses Persian digits, the Solar Hijri calendar for dates, and sends `lang=fa` to destination search so suggestions come back in Persian. The choice is remembered in a cookie; visiting `/` redirects to the preferred language (cookie first, then `Accept-Language`, default English).
 - **Installable PWA & Android-ready TWA** — a web manifest, maskable icons, offline fallback page, production service worker, and Digital Asset Links endpoint are included so Atlas can be installed as a PWA or packaged as a Trusted Web Activity for Android stores.
@@ -39,6 +39,7 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │   │   │   ├── app.ts           # authenticated routes, CORS, error handling
 │   │   │   ├── auth.ts          # Better Auth email/password + OAuth2 configuration + MongoDB adapter
 │   │   │   ├── oauth.ts         # Google/GitHub/generic OAuth2 provider resolution from env
+│   │   │   ├── avatars.ts       # private GridFS avatar storage (userAvatars bucket)
 │   │   │   ├── index.ts         # Mongo connection, server entry, graceful shutdown
 │   │   │   ├── repository.ts    # user-scoped Mongo journals/trips + first-account import
 │   │   │   ├── images.ts        # ownership-scoped GridFS photo gallery
@@ -63,7 +64,8 @@ It is a small monorepo: a **Next.js 16** frontend, a **Hono 5** REST API, and a 
 │       ├── proxy.ts             # locale redirects + atlas.locale cookie
 │       ├── components
 │       │   ├── AtlasApp.tsx     # private journal UI: filters, selection, pin mode, modals, toasts
-│       │   ├── AuthGate.tsx     # localized OAuth2 sign-in and session gate
+│       │   ├── AuthGate.tsx     # localized OAuth2/email sign-in and session gate
+│       │   ├── ProfileModal.tsx # profile photo upload and display-name editor
 │       │   ├── Sidebar.tsx      # brand, stats, Places/Chapters/Timeline tabs, filters, place and trip cards
 │       │   ├── TimelineView.tsx # scrapbook-style month/year journal of places and chapters
 │       │   ├── MapView.tsx      # Leaflet map, markers, active route line, map tools (client-only, ssr: false)
@@ -211,6 +213,8 @@ Base URL `http://localhost:4000` (or `http://localhost:3000/backend` through the
 | `POST /api/auth/sign-up/email` · `POST /api/auth/sign-in/email` | Create an account or sign in with name, email, and password; starts a session |
 | `POST /api/auth/sign-in/social` · `GET /api/auth/callback/:provider` | Start and complete the OAuth2 authorization-code flow; the callback sets an HttpOnly session cookie |
 | `GET /api/auth/get-session` · `POST /api/auth/sign-out` | Read the current session or clear it |
+| `GET /api/profile` · `PATCH /api/profile` | Read the signed-in profile or update its display name |
+| `POST /api/profile/avatar` · `GET /api/profile/avatar/:avatarId` · `DELETE /api/profile/avatar` | Upload (JPEG/PNG/GIF/WebP/AVIF, max 8 MB), serve, or remove the signed-in user's GridFS avatar |
 | `GET /api/auth/providers` | Public list of enabled OAuth2 providers (`{ providers: [{ id, name, icon }] }`; no credentials returned) |
 | `GET /api/places` | **Requires a session.** List only the signed-in user's places. Optional query params: `q`, `category`, `status`, `country` |
 | `POST /api/places` · `GET /api/places/:id` · `PATCH /api/places/:id` · `DELETE /api/places/:id` | **Requires a session.** Create/read/update/delete places belonging to the signed-in user |
@@ -275,6 +279,7 @@ Deleting a place removes it from every chapter and clears covers that used it; d
 pnpm test
 ```
 
+- `apps/api/tests/profile.test.ts` — profile name update, avatar upload/read/remove, validation, and user scoping tests.
 - `apps/api/tests/api.test.ts` — tests covering session-required routes, user isolation, photo and video gallery upload/read/delete (including video range requests), place and chapter CRUD, chapter cover/place cleanup, validation, filtering, stats, persistence, geocoding, and error envelopes. Tests run against the Hono app in-process with an in-memory store.
 - `apps/api/tests/geocode.test.ts` — 1 test checking that `accept-language` reaches Nominatim and that cache entries are kept separate per language.
 - `apps/web/tests/` — 80 tests, including `pwa.test.ts` (Android Asset Links generation), `auth.test.ts` (email sign-up/sign-in, OAuth2 provider discovery and initiation, session and sign-out requests), `i18n.test.ts`, `themes.test.ts` (default/cookie theme resolution and registry metadata), `timeline.test.ts` (month grouping, chapter date fallback, locale labels, note excerpts), `format.test.ts` (including trip sorting, duration, and route distance helpers), `calendar.test.ts` (Gregorian/Jalali conversion round-trips), `notes.test.ts` (block parsing, serialization, and checklist toggles), `api.test.ts` (including photo/video multipart and trip requests), and `sheet.test.ts`.

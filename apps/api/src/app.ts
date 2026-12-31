@@ -3,6 +3,7 @@ import {
   placeInputSchema,
   placeListQuerySchema,
   placeUpdateSchema,
+  profileUpdateSchema,
   tripInputSchema,
   tripUpdateSchema,
   type ApiErrorBody,
@@ -28,6 +29,11 @@ import {
   MAX_VIDEOS_PER_PLACE,
   type PlaceVideoRepository,
 } from "./videos.js";
+import {
+  ALLOWED_AVATAR_TYPES,
+  MAX_AVATAR_BYTES,
+  type AvatarRepository,
+} from "./avatars.js";
 
 interface AppVariables {
   userId: string;
@@ -41,6 +47,7 @@ export interface AppOptions {
   oauthProviders?: OAuthProviderSummary[];
   images?: PlaceImageRepository;
   videos?: PlaceVideoRepository;
+  avatars?: AvatarRepository;
   geocode?: (query: string, language: string) => Promise<GeocodeResult[]>;
   enableLogger?: boolean;
   geocodeOptions?: GeocoderOptions;
@@ -143,6 +150,29 @@ function mediaResponse(
   return c.body(new Uint8Array(data), 200, { ...headers, "Content-Length": String(data.length) });
 }
 
+interface SessionUser {
+  id: string;
+  name: string;
+  email: string;
+  image?: string | null;
+}
+
+function publicUser(user: SessionUser) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    image: user.image ?? null,
+  };
+}
+
+async function requireSessionUser(options: AppOptions, headers: Headers): Promise<SessionUser> {
+  if (!options.auth) throw new ApiError(503, "AUTH_UNAVAILABLE", "Account service is not configured.");
+  const session = await options.auth.api.getSession({ headers });
+  if (!session?.user) throw new ApiError(401, "UNAUTHORIZED", "Please sign in to view your atlas.");
+  return session.user as SessionUser;
+}
+
 export function createApp(repository: PlaceRepository, options: AppOptions = {}) {
   const app = new Hono<{ Variables: AppVariables }>();
   const allowedOrigins = options.allowedOrigins ?? (process.env.WEB_ORIGIN ?? "http://localhost:3000").split(",").map((origin) => origin.trim());
@@ -187,6 +217,80 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
     return options.auth.handler(c.req.raw);
   });
 
+  app.get("/api/profile", async (c) => {
+    const user = await requireSessionUser(options, c.req.raw.headers);
+    return c.json({ data: publicUser(user) });
+  });
+
+  app.patch("/api/profile", async (c) => {
+    const input = parseWithSchema(profileUpdateSchema, await readJsonBody(c));
+    await requireSessionUser(options, c.req.raw.headers);
+    await options.auth!.api.updateUser({ headers: c.req.raw.headers, body: { name: input.name } });
+    const user = await requireSessionUser(options, c.req.raw.headers);
+    return c.json({ data: publicUser(user) });
+  });
+
+  app.post("/api/profile/avatar", async (c) => {
+    await requireSessionUser(options, c.req.raw.headers);
+    if (!options.avatars) throw new ApiError(503, "AVATAR_STORAGE_UNAVAILABLE", "Avatar storage is not configured.");
+
+    const contentLength = Number(c.req.header("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > MAX_AVATAR_BYTES + 64 * 1024) {
+      throw new ApiError(413, "AVATAR_TOO_LARGE", "Profile photos must be 8 MB or smaller.");
+    }
+
+    let form: FormData;
+    try {
+      form = await c.req.formData();
+    } catch {
+      throw new ApiError(400, "INVALID_AVATAR_UPLOAD", "Choose an image file to upload.");
+    }
+
+    const file = form.get("file");
+    if (!file || typeof file === "string" || file.size === 0) {
+      throw new ApiError(422, "AVATAR_REQUIRED", "Choose an image file to upload.");
+    }
+    if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
+      throw new ApiError(422, "AVATAR_TYPE_UNSUPPORTED", "Use a JPEG, PNG, GIF, WebP or AVIF image.");
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      throw new ApiError(413, "AVATAR_TOO_LARGE", "Profile photos must be 8 MB or smaller.");
+    }
+
+    const userId = c.get("userId");
+    const data = Buffer.from(await file.arrayBuffer());
+    const avatar = await options.avatars.upload(userId, file.name, file.type, data);
+    const image = `/api/profile/avatar/${avatar.id}`;
+    try {
+      await options.auth!.api.updateUser({ headers: c.req.raw.headers, body: { image } });
+    } catch (error) {
+      await options.avatars.removeForUser(userId, avatar.id).catch(() => undefined);
+      throw error;
+    }
+    await options.avatars.removeForUser(userId, avatar.id).catch((error) => {
+      // A stale previous avatar is harmless; the current image URL points to the new file.
+      console.error("[avatars] Could not remove previous profile photos:", error);
+    });
+    const user = await requireSessionUser(options, c.req.raw.headers);
+    return c.json({ data: publicUser(user) }, 201);
+  });
+
+  app.get("/api/profile/avatar/:avatarId", async (c) => {
+    if (!options.avatars) throw new ApiError(503, "AVATAR_STORAGE_UNAVAILABLE", "Avatar storage is not configured.");
+    const avatar = await options.avatars.read(c.get("userId"), c.req.param("avatarId"));
+    if (!avatar) throw new ApiError(404, "AVATAR_NOT_FOUND", "We couldn't find that profile photo.");
+    return mediaResponse(c, avatar.avatar, avatar.data);
+  });
+
+  app.delete("/api/profile/avatar", async (c) => {
+    await requireSessionUser(options, c.req.raw.headers);
+    if (!options.avatars) throw new ApiError(503, "AVATAR_STORAGE_UNAVAILABLE", "Avatar storage is not configured.");
+    await options.avatars.removeForUser(c.get("userId"));
+    await options.auth!.api.updateUser({ headers: c.req.raw.headers, body: { image: null } });
+    const user = await requireSessionUser(options, c.req.raw.headers);
+    return c.json({ data: publicUser(user) });
+  });
+
   app.get(
     "/",
     (c) =>
@@ -203,6 +307,11 @@ export function createApp(repository: PlaceRepository, options: AppOptions = {})
           "GET /api/auth/providers",
           "GET /api/auth/get-session",
           "POST /api/auth/sign-out",
+          "GET /api/profile (requires an account)",
+          "PATCH /api/profile (requires an account)",
+          "POST /api/profile/avatar (requires an account)",
+          "GET /api/profile/avatar/:avatarId (requires an account)",
+          "DELETE /api/profile/avatar (requires an account)",
           "GET /api/places (requires an account)",
           "POST /api/places (requires an account)",
           "GET /api/places/:id (requires an account)",

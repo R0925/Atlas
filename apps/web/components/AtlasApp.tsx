@@ -14,6 +14,7 @@ import {
 } from "@atlas/shared";
 import { Check, CircleAlert, Compass, Info, LoaderCircle, LogOut, MapPin, Plus, UserRound, X } from "lucide-react";
 import {
+  avatarUrl,
   createPlace,
   createTrip,
   deletePlace,
@@ -35,6 +36,7 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { PlaceDetail } from "./PlaceDetail";
 import { PlaceModal, type PlaceModalState } from "./PlaceModal";
+import { ProfileModal } from "./ProfileModal";
 import { Sidebar, type SidebarTab } from "./Sidebar";
 import { TripDetail } from "./TripDetail";
 import { TripModal, type TripModalState } from "./TripModal";
@@ -116,7 +118,9 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
   const [pinMode, setPinMode] = useState(false);
   const [modal, setModal] = useState<PlaceModalState | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [currentUser, setCurrentUser] = useState<AuthUser>(user);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [tourReplay, setTourReplay] = useState(0);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -530,6 +534,11 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
     setAccountMenuOpen((open) => !open);
   }
 
+  function openProfile() {
+    setAccountMenuOpen(false);
+    setProfileOpen(true);
+  }
+
   function startTour() {
     setAccountMenuOpen(false);
     setSidebarTab("places");
@@ -543,6 +552,7 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
 
   function accountMenu() {
     if (!accountMenuOpen) return null;
+    const menuAvatar = avatarUrl(currentUser.image);
     return (
       <>
         <div
@@ -560,10 +570,32 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
           tabIndex={-1}
           className="atlas-scroll atlas-menu pointer-events-auto absolute top-[60px] start-3 z-[1600] max-h-[min(72dvh,460px)] w-[272px] overflow-y-auto rounded-2xl border border-line bg-cream p-2.5 shadow-[0_20px_50px_-24px_rgba(28,42,36,0.55)] focus:outline-none lg:end-7 lg:start-auto lg:top-[76px]"
         >
-          <div className="truncate px-2.5 py-2">
-            <p className="truncate text-[13px] font-extrabold text-ink">{user.name}</p>
-            <p className="truncate text-[11px] font-medium text-muted">{user.email}</p>
-          </div>
+          <button
+            type="button"
+            onClick={openProfile}
+            className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-sage text-[11px] font-extrabold text-forest">
+              {menuAvatar ? (
+                <img src={menuAvatar} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <UserRound className="h-4 w-4" aria-hidden="true" />
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-extrabold text-ink">{currentUser.name}</span>
+              <span className="block truncate text-[11px] font-medium text-muted">{currentUser.email}</span>
+            </span>
+          </button>
+          <div className="my-1 border-t border-line" />
+          <button
+            type="button"
+            onClick={openProfile}
+            className="flex h-10 w-full items-center gap-2 rounded-xl px-2.5 text-start text-[12px] font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+          >
+            <UserRound className="h-4 w-4 text-muted" aria-hidden="true" />
+            {t("profile.menu")}
+          </button>
           <div className="my-1 border-t border-line" />
           <ThemeSwitcher variant="inline" />
           <div className="my-1 border-t border-line" />
@@ -707,10 +739,14 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
                 aria-label={t("auth.accountMenu")}
                 aria-haspopup="menu"
                 aria-expanded={accountMenuOpen}
-                title={user.name}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/60 bg-cream/90 text-ink shadow-[0_10px_28px_-16px_rgba(28,42,36,0.45)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+                title={currentUser.name}
+                className="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-white/60 bg-cream/90 text-ink shadow-[0_10px_28px_-16px_rgba(28,42,36,0.45)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
               >
-                <UserRound className="h-4 w-4" strokeWidth={2.2} />
+                {avatarUrl(currentUser.image) ? (
+                  <img src={avatarUrl(currentUser.image)!} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <UserRound className="h-4 w-4" strokeWidth={2.2} />
+                )}
               </button>
             </div>
           </div>
@@ -778,7 +814,17 @@ export function AtlasApp({ initialPlaces, user, onSignOut }: AtlasAppProps) {
         />
       ) : null}
 
-      <AppTour userId={user.id} ready={!loading} replayNonce={tourReplay} />
+      {profileOpen ? (
+        <ProfileModal
+          user={currentUser}
+          stats={{ places: places.length, countries: stats.countries, trips: trips.length }}
+          onClose={() => setProfileOpen(false)}
+          onUserChange={setCurrentUser}
+          onNotify={notify}
+        />
+      ) : null}
+
+      <AppTour userId={currentUser.id} ready={!loading} replayNonce={tourReplay} />
 
       {toast ? (
         <div
